@@ -1,7 +1,6 @@
-import scipy.io as sio
 import numpy as np
 from data_utils import load_data
-from sgd import sgd
+
 
 
 Yt, Ct, Yv, Cv = load_data("PeaksData.mat")
