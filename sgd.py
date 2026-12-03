@@ -4,7 +4,7 @@ def sgd(F, X, C, W0, lr, batch_size, num_epochs):
     W = W0.copy()
     batch_losses = [] # loss for every batch
     epoch_losses = [] # average loss per epoch
-    W_history = []
+    W_history = [W0.copy()]
     for _ in range(num_epochs):
         # Shuffle the data
         indices = np.random.permutation(X.shape[1])
@@ -20,6 +20,6 @@ def sgd(F, X, C, W0, lr, batch_size, num_epochs):
             W -= lr * grad      # gradient of W(k+1) = W(k) - lr * ∇F(W(k))
             losses_this_epoch.append(loss)
             batch_losses.append(loss)
-            W_history.append(W.copy())
         epoch_losses.append(np.mean(losses_this_epoch))
+        W_history.append(W.copy())
     return W, batch_losses, epoch_losses, W_history
