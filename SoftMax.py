@@ -1,13 +1,4 @@
-import scipy.io as sio
 import numpy as np
-from data_utils import load_data
-from sgd import sgd
-
-
-Yt, Ct, Yv, Cv = load_data("PeaksData.mat")
-X = np.vstack([Yt, np.ones((1, Yt.shape[1]))])   # adding bias term
-n = X.shape[0]
-l = Ct.shape[0]
 
 def softmax_loss(X, C, W):
     m = X.shape[1]
@@ -21,5 +12,15 @@ def softmax_loss(X, C, W):
     grad = X @ (P - C.T) / m                              # softmax gradient
     return loss, grad
 
-# print(softmax_loss(X, Ct, np.zeros((n, l))))
-# print(softmax_loss(X, Ct, np.random.randn(n, l)))
+def accuracy(X, C, W):
+    # X: (n+1) × m,  C: l × m (one-hot),  W: (n+1) × l
+    # מחזירה את אחוז הדגימות שסווגו נכון
+    m = X.shape[1]
+    Z = X.T @ W
+    Z = Z - np.max(Z, axis=1, keepdims=True)
+    ez = np.exp(Z)
+    s = np.sum(ez, axis=1, keepdims=True)
+    P = ez / s
+    y_pred = np.argmax(P, axis=1)
+    y_true = np.argmax(C, axis=0)
+    return np.mean(y_pred == y_true)
