@@ -17,7 +17,7 @@ def accuracy(X, C, W):
 
 
 np.random.seed(0) 
-Yt, Ct, Yv, Cv = load_data("GMMData.mat")
+Yt, Ct, Yv, Cv = load_data("PeaksData.mat")
 Xt = np.vstack([Yt, np.ones((1, Yt.shape[1]))])              # X → Xt
 Xv = np.vstack([Yv, np.ones((1, Yv.shape[1]))])              # חדש: bias לוולידציה
 n = Xt.shape[0]                                              # X → Xt
@@ -26,7 +26,7 @@ l = Ct.shape[0]
 
 #-------training------------------
 W0 = np.random.randn(n, l)
-W, batch_losses, epoch_losses, W_history = sgd(softmax_loss, Xt, Ct, W0, lr=0.1, batch_size=50, num_epochs=50)
+W, batch_losses, epoch_losses, W_history = sgd(softmax_loss, Xt, Ct, W0, lr=0.01, batch_size=10, num_epochs=200)
 
 
 
@@ -74,3 +74,23 @@ axes[1].grid(True,alpha=0.3)
 plt.tight_layout()
 plt.savefig('softmax_sgd_results.png', dpi=150)
 plt.show()
+
+
+#-------diagnostics------------------
+# 1. האם W הסופי במינימום? נורמת הגרדיאנט על כל הטריין
+loss_W0,  grad_W0  = softmax_loss(Xt, Ct, W0)
+loss_end, grad_end = softmax_loss(Xt, Ct, W)
+print("full-data loss  at W0   :", loss_W0)
+print("full-data loss  at final:", loss_end)
+print("||grad|| at W0          :", np.linalg.norm(grad_W0))
+print("||grad|| at final W     :", np.linalg.norm(grad_end))
+print("ratio (W0 / final)      :", np.linalg.norm(grad_W0) / np.linalg.norm(grad_end))
+
+# 2. האם ה-loss מחושב נכון? ב-W=0 חייב לצאת ln(l)
+loss_zero = softmax_loss(Xt, Ct, np.zeros((n, l)))[0]
+print("loss at W=0             :", loss_zero, "  expected:", np.log(l))
+
+# 3. התפלגות המחלקות: מה הייתה נותנת "תמיד לנחש את הנפוצה"
+props = Ct.mean(axis=1)
+print("class proportions       :", np.round(props, 3))
+print("majority-class baseline :", props.max())
