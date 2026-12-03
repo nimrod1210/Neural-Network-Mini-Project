@@ -46,6 +46,7 @@ def sgd(F,X,C,W0,lr,batch_size,num_epochs,Xv=None,Cv=None,acc_fn=None,subsample_
         X_shuffled = X[:, indices]
         C_shuffled = C[:, indices]
 
+        losses_this_epoch = []
         # Perform SGD on each batch
         for i in range(0, X.shape[1], batch_size):
             X_batch = X_shuffled[:, i:i+batch_size]

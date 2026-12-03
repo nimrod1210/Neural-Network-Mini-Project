@@ -5,16 +5,13 @@ from data_utils import load_data
 
 
 def gradient_test(F, X, C, W, num_iters=10, eps0=1.0):
-    """
-    F: הפונקציה שבודקים, softmax_loss, שמחזירה (loss, grad)
-    """
     f0, g0 = F(X, C, W)
     D = np.random.randn(*W.shape)    # like W used unpack symbol will work for more
     #matrices of more dimensions then 2d
     D = D / np.linalg.norm(D)     # מנרמלים, כדי ש-‖D‖ = 1 (התנאי ‖d‖ = O(1) בשקף)
 
-    zero_order = []      # (5)
-    first_order = []     # (6)
+    zero_order = []   
+    first_order = []     
     eps = eps0
     for i in range(num_iters):
         f_eps, _ = F(X, C, W + eps * D)
