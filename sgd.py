@@ -41,18 +41,17 @@ def sgd(F,X,C,W0,lr,batch_size,num_epochs,Xv=None,Cv=None,acc_fn=None,subsample_
     history = {"train_loss": [], "val_loss": [], "train_acc": [], "val_acc": []}
     #runs one full pass over the training set per iteration.
     for _ in range(num_epochs):
-        # Shuffle the data
-        indices = np.random.permutation(X.shape[1])
+        # Shuffle the data using the seeded generator
+        indices = rng.permutation(m)
         X_shuffled = X[:, indices]
         C_shuffled = C[:, indices]
 
-        losses_this_epoch = []
         # Perform SGD on each batch
-        for i in range(0, X.shape[1], batch_size):
+        for i in range(0, m, batch_size):
             X_batch = X_shuffled[:, i:i+batch_size]
             C_batch = C_shuffled[:, i:i+batch_size]
-            loss, grad = F(X_batch, C_batch, W)
-            W -= lr * grad
+            _, grad = F(X_batch, C_batch, W)
+            W -= current_lr * grad
         #added here to track training metrics
         if subsample_size is not None and subsample_size < m:
             sub_idx = rng.choice(m, size=subsample_size, replace=False)
