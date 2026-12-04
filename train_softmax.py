@@ -17,8 +17,8 @@ from sgd import sgd
 
 #ensures `.mat` files and `figures/` are always resolved relative
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-FIG_DIR = os.path.join(BASE_DIR, "figures")
-os.makedirs(FIG_DIR, exist_ok=True)  # Create `figures/` if it does not exist yet
+FIG_DIR = os.path.join(BASE_DIR, "figures", "sgd")
+os.makedirs(FIG_DIR, exist_ok=True) # Create `figures/sgd` if it does not exist yet
 
 def prepare_dataset(filename: str):
     """_summary_

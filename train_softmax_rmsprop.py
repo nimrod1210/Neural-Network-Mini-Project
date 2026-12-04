@@ -12,12 +12,21 @@ from SoftMax import add_bias, softmax_loss, softmax_accuracy
 from rmsprop import rmsprop
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-FIG_DIR = os.path.join(BASE_DIR, "figures")
-os.makedirs(FIG_DIR, exist_ok=True)
+FIG_DIR = os.path.join(BASE_DIR, "figures", "rmsprop")
+os.makedirs(FIG_DIR, exist_ok=True)# Create `figures/rmsprop` if it does not exist yet
 
 
 def prepare_dataset(filename: str):
-    """Load a .mat dataset and append a row of ones to incorporate the bias term."""
+    """Load a .mat dataset and append a row of ones to incorporate the bias term.
+
+    Args:
+        filename (str): name of the .mat file inside the projext folder
+    Returns:
+        Xt (np.ndarray, shape (d + 1, m_train)): Bias-augmented training inputs.
+        Ct (np.ndarray, shape (l, m_train)): One-hot encoded training labels.
+        Xv (np.ndarray, shape (d + 1, m_val)): Bias-augmented validation inputs.
+        Cv (np.ndarray, shape (l, m_val)): One-hot encoded validation labels.
+    """
     filepath = os.path.join(BASE_DIR, filename)
     Yt, Ct, Yv, Cv = load_data(filepath)
     Xt = add_bias(Yt)
@@ -33,7 +42,22 @@ def run_hyperparameter_sweep(
     rho=0.9,
     seed=42,
 ):
-    """Run RMSProp across all combinations of `learning_rates` and `batch_sizes`."""
+    """Run RMSProp across all combinations of `learning_rates` and `batch_sizes`.
+
+    Args:
+        dataset_name (str): dataset filename
+        learning_rates (tuple[float, ...], optional): step sizes to compare. Defaults to (0.1, 0.01, 0.001)
+        batch_sizes (tuple[int, ...], optional): mini-batch sizes to compare. Defaults to (16, 64, 256)
+        num_epochs (int, optional): number of full passes over the training set per run. Defaults to 100
+        rho (float, optional): exponential decay rate for the squared-gradient moving average. Defaults to 0.9
+        seed (int, optional): random seed passed to `rmsprop` for reproducible shuffling. Defaults to 42
+
+    Returns:
+        best_cfg (tuple[float, int]): `(best_lr, best_batch_size)` achieving the highest validation accuracy
+        best_W (np.ndarray, shape (n, l)): learned weight matrix from the best run
+        best_history (dict[str, list[float]]): per-epoch train/val loss and accuracy logs from the best run
+        results (list[tuple[float, int, dict]]): all `(lr, batch_size, history)` tuples for comparison plots
+    """
     Xt, Ct, Xv, Cv = prepare_dataset(dataset_name)
     n = Xt.shape[0]
     l = Ct.shape[0]
@@ -87,7 +111,16 @@ def run_hyperparameter_sweep(
 
 
 def plot_best_training_curves(dataset_name: str, best_cfg, history: dict, save_prefix: str):
-    """Plot Train vs. Validation Loss and Accuracy over epochs for the best RMSProp run."""
+    """Plot Train vs. Validation Loss and Accuracy over epochs for the best RMSProp run:
+    (on the left): generate and save a 2-panel figure showing train vs validation loss 
+    (on the right)  train vs validation accuracy over epochs for the best RMSProp run
+    
+    Args:
+        dataset_name (str): name of the dataset displayed in subplot titles
+        best_cfg (tuple[float, int]): winning `(lr, batch_size)` pair
+        history (dict[str, list[float]]): per-epoch metrics dictionary returned by `rmsprop`
+        save_prefix (str): filename prefix used when saving `<save_prefix>_loss_acc.png`
+    """
     lr, bs = best_cfg
     epochs = np.arange(1, len(history["train_loss"]) + 1)
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.8))
@@ -121,7 +154,20 @@ def plot_hyperparameter_comparison(
     fixed_lr: float,
     save_prefix: str,
 ):
-    """Compare RMSProp validation accuracy across learning rates and mini-batch sizes."""
+    """Compare RMSProp validation accuracy across learning rates and mini-batch sizes.
+    
+    Isolate the effect of each hyperparameter on RMSProp validation accuracy:
+      -on the eft panel: varies learning rate while holding `batch_size == fixed_batch`
+      -on the right panel: varies mini-batch size while holding `lr` close to `fixed_lr`
+
+    Args:
+        dataset_name (str): name of the dataset displayed in subplot titles
+        results (list[tuple[float, int, dict]]): grid results `(lr, batch_size, history)` from `run_hyperparameter_sweep`
+        fixed_batch (int): mini-batch size held constant when comparing learning rates
+        fixed_lr (float): learning rate held constant when comparing mini-batch sizes
+        save_prefix (str): filename prefix used when saving `<save_prefix>_hyperparams.png`
+
+    """
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.8))
 
     for lr, bs, hist in results:
