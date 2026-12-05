@@ -12,7 +12,7 @@ from SoftMax import add_bias, softmax_loss, softmax_accuracy
 from adagrad import adagrad
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-FIG_DIR = os.path.join(BASE_DIR, "figures", "adagrad")
+FIG_DIR = os.path.join(BASE_DIR, "figures", "part1", "adagrad")
 os.makedirs(FIG_DIR, exist_ok=True)# Create `figures/adagrad` if it does not exist yet
 
 

@@ -1,3 +1,4 @@
+import os 
 import numpy as np
 import matplotlib.pyplot as plt
 from SoftMax import add_bias
@@ -73,5 +74,7 @@ if __name__ == "__main__":
     plt.title("SGD Convergence on Synthetic Least Squares")
     plt.grid(True, which="both", alpha=0.3)
     plt.tight_layout()
-    plt.savefig("sgd_least_squares.png", dpi=150)
+    FIG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "figures", "part1")
+    os.makedirs(FIG_DIR, exist_ok=True)
+    plt.savefig(os.path.join(FIG_DIR, "sgd_least_squares.png"), dpi=150)
     plt.show()

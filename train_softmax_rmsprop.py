@@ -12,7 +12,7 @@ from SoftMax import add_bias, softmax_loss, softmax_accuracy
 from rmsprop import rmsprop
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-FIG_DIR = os.path.join(BASE_DIR, "figures", "rmsprop")
+FIG_DIR = os.path.join(BASE_DIR, "figures", "part1","rmsprop")
 os.makedirs(FIG_DIR, exist_ok=True)# Create `figures/rmsprop` if it does not exist yet
 
 

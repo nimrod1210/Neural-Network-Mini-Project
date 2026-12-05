@@ -1,3 +1,4 @@
+import os
 import numpy as np
 import matplotlib.pyplot as plt
 from SoftMax import softmax_loss, add_bias
@@ -47,5 +48,7 @@ if __name__ == "__main__":
     plt.legend()
     plt.grid(True, which="both", alpha=0.3)
     plt.tight_layout()
-    plt.savefig("grad_test_softmax.png", dpi=150)
+    FIG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "figures", "part1")
+    os.makedirs(FIG_DIR, exist_ok=True)
+    plt.savefig(os.path.join(FIG_DIR, "grad_test_softmax.png"), dpi=150)
     plt.show()

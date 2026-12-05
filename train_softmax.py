@@ -18,7 +18,7 @@ from sgd import sgd
 #ensures `.mat` files and `figures/` are always resolved relative
 # Ensures `.mat` files and `figures/` are always resolved relative to this script
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-FIG_BASE_DIR = os.path.join(BASE_DIR, "figures")
+FIG_BASE_DIR = os.path.join(BASE_DIR, "figures", "part1")
 def prepare_dataset(filename: str):
     """_summary_
     load a file.mat dataset and append a row of ones to incorporate the bias term
