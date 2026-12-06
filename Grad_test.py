@@ -3,13 +3,41 @@ import numpy as np
 import matplotlib.pyplot as plt
 from SoftMax import softmax_loss, add_bias
 from data_utils import load_data
+"""
+Gradient test for the softmax
 
+Verifies that softmax_loss returns the correct gradient with respect to W,
+using taylor's for a random direction D
+
+    zero order:  |F(W + eps*D) - F(W)|= O(eps)
+    first order: |F(W + eps*D) - F(W) - eps * <grad F(W), D>| = O(eps^2)
+
+eps/2 should divide the:
+zero-order error  - by ~2 
+first-order error by ~4.
+If the gradient is wrong, the first-order error ~2  (=O(eps)).
+"""
 
 def gradient_test(F, X, C, W, num_iters=10, eps0=1.0):
+    """
+    Run the gradient test for an function F at the point W.
+    Parameters:
+    F : F(X, C, W) -> (loss, grad), where grad has the same shape as W.
+    X : Input data, one sample per column, with the bias row already added.
+    C : One-hot labels, one sample per column.
+    W : Point at which the gradient is tested.
+    num_iters :  Number of eps values to test; eps is halved at each iteration.
+    eps0 : float
+
+    Returns:
+    zero_order : list of float - |F(W + eps*D) - F(W)| for each eps, expected to decay as O(eps).
+    first_order : list of float - |F(W + eps*D) - F(W) - eps * <grad F(W), D>| for each eps,  expected to decay as O(eps^2).
+    """
+    
     f0, g0 = F(X, C, W)
-    D = np.random.randn(*W.shape)    # like W used unpack symbol will work for more
+    D = np.random.randn(*W.shape)
     #matrices of more dimensions then 2d
-    D = D / np.linalg.norm(D)     # מנרמלים, כדי ש-‖D‖ = 1 (התנאי ‖d‖ = O(1) בשקף)
+    D = D / np.linalg.norm(D)
 
     zero_order = []   
     first_order = []     
