@@ -2,7 +2,7 @@ import os
 import numpy as np
 import matplotlib.pyplot as plt
 from train_softmax import (run_hyperparameter_sweep, plot_best_training_curves,
-                           plot_hyperparameter_comparison, variant_name, FIG_DIR)
+                           plot_hyperparameter_comparison, variant_name, FIG_BASE_DIR)
 
 """file summary
 Compares vanilla SGD, Momentum and Nesterov on the softmax classifier ...
@@ -76,7 +76,7 @@ def plot_sgd_variants_comparison(dataset_name: str, variant_runs: dict, save_pre
     axes[1].grid(True, alpha=0.3)
 
     plt.tight_layout()
-    out_path = os.path.join(FIG_DIR, f"{save_prefix}_variants.png")
+    out_path = os.path.join(FIG_BASE_DIR, f"{save_prefix}_variants.png")
     plt.savefig(out_path, dpi=150)
     plt.show()
     print(f"Saved: {out_path}")
