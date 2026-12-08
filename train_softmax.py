@@ -176,7 +176,7 @@ def plot_best_training_curves(
     plt.tight_layout()
     out_path = os.path.join(out_dir, f"{save_prefix}_loss_acc.png")
     plt.savefig(out_path, dpi=150)
-    plt.show()
+    #plt.show()
     print(f"Saved: {out_path}")
 
 
@@ -236,7 +236,7 @@ def plot_hyperparameter_comparison(
     plt.tight_layout()
     out_path = os.path.join(out_dir, f"{save_prefix}_hyperparams.png")
     plt.savefig(out_path, dpi=150)
-    plt.show()
+    #plt.show()
     print(f"Saved: {out_path}")
 
 
@@ -271,6 +271,7 @@ if __name__ == "__main__":
     datasets = [
         ("PeaksData.mat", "peaks"),
         ("GMMData.mat", "gmm"),
+        ("SwissRollData.mat","SwissData")
     ]
 
     for cfg in variants:
