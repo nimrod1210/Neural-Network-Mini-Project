@@ -67,8 +67,8 @@ if __name__ == "__main__":
     eps_values = [eps0 * (0.5 ** i) for i in range(num_iters)]
 
     plt.figure(figsize=(7, 5))
-    plt.loglog(eps_values, zero, "o-", label=r"$|F(W+\epsilon D) - F(W)|$ — expected $O(\epsilon)$")
-    plt.loglog(eps_values, first, "s-", label=r"$|F(W+\epsilon D) - F(W) - \epsilon\langle\nabla F, D\rangle|$ — expected $O(\epsilon^2)$")
+    plt.loglog(eps_values, zero, "o-",color="#1f3a93", label=r"$|F(W+\epsilon D) - F(W)|$ — expected $O(\epsilon)$")
+    plt.loglog(eps_values, first, "s-",color="#c0392b", label=r"$|F(W+\epsilon D) - F(W) - \epsilon\langle\nabla F, D\rangle|$ — expected $O(\epsilon^2)$")
     plt.gca().invert_xaxis()
     plt.xlabel(r"$\epsilon$")
     plt.ylabel("Error")
