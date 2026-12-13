@@ -81,6 +81,7 @@ def run_optimizer_sweep(
     gamma: float = 0.0,
     nesterov: bool = False,
     rho: float = 0.9,
+    avg_last: int=10
 ):
     """
     Run a hyperparameter grid search over `learning_rates` and `batch_sizes` for
@@ -159,11 +160,13 @@ def run_optimizer_sweep(
             v_loss = history["val_loss"][-1]
             t_acc = history["train_acc"][-1]
             v_acc = history["val_acc"][-1]
+            # mean validation accuracy over the last `avg_last` epochs
+            v_acc_avg = float(np.mean(history["val_acc"][-avg_last:]))
             results.append((lr, bs, history))
-            print(f"{lr:8.3f} | {bs:6d} | {t_loss:10.4f} | {v_loss:10.4f} | {t_acc:9.2f}% | {v_acc:9.2f}%")
+            print(f"{lr:8.3f} | {bs:6d} | {t_loss:10.4f} | {v_loss:10.4f} | {t_acc:9.2f}% | {v_acc:9.2f}% | {v_acc_avg:9.2f}%")
 
-            if v_acc > best_val_acc:
-                best_val_acc = v_acc
+            if v_acc_avg > best_val_acc:
+                best_val_acc = v_acc_avg
                 best_cfg = (lr, bs)
                 best_W = W
                 best_history = history
@@ -307,7 +310,7 @@ if __name__ == "__main__":
             "gamma": 0.0,
             "nesterov": False,
             "rho": 0.9,
-            "learning_rates": (0.1, 0.01, 0.001),
+            "learning_rates": (0.05, 0.01, 0.001),
             "fixed_lr": 0.01,
         },
     ]
