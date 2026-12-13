@@ -307,7 +307,7 @@ if __name__ == "__main__":
             "gamma": 0.0,
             "nesterov": False,
             "rho": 0.9,
-            "learning_rates": (0.1, 0.01, 0.001),
+            "learning_rates": (0.05, 0.01, 0.001),
             "fixed_lr": 0.01,
         },
     ]
