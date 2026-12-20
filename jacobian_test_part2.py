@@ -119,10 +119,10 @@ def _run_directional_check(label:str, eval_fun, v0:np.ndarray, grad_v:np.ndarray
     print(f"\n[{status}] {label}")
     print(f"  Central FD identity: <U, J d> = {lhs:+.8e} | <J^T U, d> = {rhs:+.8e} | rel_err = {rel_err:.2e}")
     print(f"  Fitted slopes [1e-1..1e-5]: slope0 = {slope0:.3f} (expect ~1), slope1 = {slope1_str}")
-    print(f"  {'eps':>8s} | {'|g(v+ed)-g(v)|':>14s} | {'|...-e<g,d>|':>14s}")
-    print(f"  {'-' * 42}")
+    print(f"  {'eps':>8s} | {'|g(v+ed)-g(v)|':>14s} | {'|g(v+ed)-g(v)-e<g,d>|':>21s}")
+    print(f"  {'-' * 49}")
     for eps, e0, e1 in zip(epsilons, err0, err1):
-        print(f"  {eps:8.0e} | {e0:14.4e} | {e1:14.4e}")
+        print(f"  {eps:8.0e} | {e0:14.4e} | {e1:21.4e}")
 
     return {
         "label": label,
@@ -145,10 +145,9 @@ def _plot_result(ax, res: dict) -> None:
     ax.loglog(eps, err0, "o-", label=rf"$|g(v+\epsilon d)-g(v)|$ (slope={res['slope0']:.2f})")
 
     if res["is_exact_linear"]:
-        ax.loglog(eps, err1, "s-", label=r"$|...-\epsilon\langle d,g\rangle|$ (linear: round-off)")
+        ax.loglog(eps, err1, "s-", label=r"$|g(v+\epsilon d)-g(v)-\epsilon\langle g,d\rangle|$ (linear: round-off)")
     else:
-        ax.loglog(eps, err1, "s-", label=rf"$|...-\epsilon\langle d,g\rangle|$ (slope={res['slope1']:.2f})")
-
+        ax.loglog(eps, err1, "s-", label=rf"$|g(v+\epsilon d)-g(v)-\epsilon\langle g,d\rangle|$ (slope={res['slope1']:.2f})")
     # Reference guide lines anchored at the largest step eps = 1e-1
     ref1 = err0[0] * (eps / eps[0])
     ax.loglog(eps, ref1, "--", color="gray", alpha=0.65, label=r"$O(\epsilon)$ ref")
@@ -161,7 +160,7 @@ def _plot_result(ax, res: dict) -> None:
     ax.set_ylabel("Absolute Error")
     ax.set_title(f"{res['label']}\n(rel_err={res['rel_err']:.1e})", fontsize=10)
     ax.grid(True, which="both", alpha=0.3)
-    ax.legend(fontsize=7.5)
+    ax.legend(fontsize=6.5)
 
 
 def _make_layer_eval_fn(layer, X0: np.ndarray, attr: str, v0: np.ndarray):
@@ -313,11 +312,6 @@ def verify_network_gradient(
     labels = rng.integers(0, n_classes, size=m)
     C = np.zeros((n_classes, m))
     C[labels, np.arange(m)] = 1.0
-    # Step 4: Instantiate `NeuralNetwork(...)` using `arch` ("mlp" or "resnet"),
-    #   `activation` ("tanh"), and `rng` (match the exact keyword names of your
-    #   `NeuralNetwork.__init__` signature; e.g., 3 hidden layers is enough to test
-    #   both layer 0 DenseLayer and inner DenseLayer/ResidualBlock chaining).
-    #
     N_net = NeuralNetwork(
         d_in= d_in,
         hidden_dim=hidden_dim,

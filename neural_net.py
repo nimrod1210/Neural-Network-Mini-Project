@@ -158,7 +158,7 @@ class NeuralNetwork:
         """
         H = X #(d_in, m)
         for layer in self.layers:
-            H = layer.forward(X)#(hidden_dim, m)
+            H = layer.forward(H)#(hidden_dim, m)
         return H
 
     def loss_and_grad(self, X: np.ndarray, C: np.ndarray, theta: np.ndarray) -> Tuple[float, np.ndarray]:
@@ -221,8 +221,7 @@ class NeuralNetwork:
         # Flip only the layer order back to 0 -> L-2 (keys inside each dict stay intact)
         #becouse we calculate from the last layer to the first but we still want the 
         # the gardiants to be saved in the correct order
-        layer_grads.reverse()# len = L_hid, now in forward order
-        # Flatten gradients in the exact same order as pack_params()
+
         parts = []                          # list[np.ndarray] of 1D arrays, len = 0
         for layer, grads in zip(self.layers, layer_grads):
             if isinstance(layer, DenseLayer):
