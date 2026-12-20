@@ -7,7 +7,7 @@ Saves loss/accuracy curves and architecture comparison figures to `figures/part2
 """
 
 import os
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 import numpy as np
 import matplotlib.pyplot as plt
 from data_utils import load_data
@@ -15,8 +15,14 @@ from sgd import sgd
 from rmsprop import rmsprop
 from neural_net import NeuralNetwork
 
+#_______________________________________________________________________________
+#------------------------------------globals-----------------------------------
+#_______________________________________________________________________________
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-FIG_PART2_DIR = os.path.join(BASE_DIR, "figures", "part2")
+FIG_PART2_DIR = os.path.join(BASE_DIR, "figures", "part2", "neural_net_training_results")
+#_______________________________________________________________________________
+#------------------------------------globals-----------------------------------
+#_______________________________________________________________________________
 
 
 def train_single_network(
@@ -32,6 +38,10 @@ def train_single_network(
     gamma: float = 0.9,
     rho: float = 0.9,
     seed: int = 42,
+    subsample_size: Optional[int] = None,
+    lr_decay: float = 1.0,
+    nesterov: bool = False,
+    eps: float = 1e-8,
 ) -> Tuple[NeuralNetwork, np.ndarray, Dict[str, List[float]]]:
     """
     Load a dataset, instantiate a `NeuralNetwork`, and optimize its flattened
@@ -51,6 +61,14 @@ def train_single_network(
         gamma (float, optional): Momentum factor when `optimizer == "sgd"`. Defaults to 0.9.
         rho (float, optional): Decay rate when `optimizer == "rmsprop"`. Defaults to 0.9.
         seed (int, optional): Random seed. Defaults to 42.
+        subsample_size (int, optional): Random subset size for per-epoch metric
+            evaluation. Defaults to None.
+        lr_decay (float, optional): Multiplicative decay applied to `current_lr`
+            after each epoch. Defaults to 1.0.
+        nesterov (bool, optional): Use Nesterov momentum when `optimizer == "sgd"`.
+            Defaults to False.
+        eps (float, optional): Numerical stability constant when
+            `optimizer == "rmsprop"`. Defaults to 1e-8.
 
     Returns:
         net (NeuralNetwork): Trained network instance (with best/final `theta` unpacked).
@@ -58,14 +76,59 @@ def train_single_network(
         history (dict[str, list[float]]): Per-epoch `"train_loss"`, `"val_loss"`,
             `"train_acc"`, and `"val_acc"`.
     """
-    # TODO:
-    # 1. Yt, Ct, Yv, Cv = load_data(os.path.join(BASE_DIR, dataset_name))
-    # 2. Instantiate NeuralNetwork(d_in=Yt.shape[0], n_classes=Ct.shape[0], ...)
-    # 3. theta0 = net.pack_params()
-    # 4. Call sgd(net.loss_and_grad, Yt, Ct, theta0, ..., Xv=Yv, Cv=Cv, acc_fn=net.predict_accuracy)
-    #    or rmsprop(net.loss_and_grad, Yt, Ct, theta0, ..., Xv=Yv, Cv=Cv, acc_fn=net.predict_accuracy)
-    # 5. net.unpack_params(theta_opt) and return net, theta_opt, history
-    raise NotImplementedError
+    Yt, Ct, Yv, Cv = load_data(os.path.join(BASE_DIR, dataset_name))
+    Neural_net = NeuralNetwork(
+        d_in=Yt.shape[0],
+        hidden_dim=hidden_dim,
+        n_classes=Ct.shape[0],
+        num_hidden_layers=num_hidden_layers,
+        arch=arch,
+        activation=activation,
+        seed=seed,
+    )
+    theta0 = Neural_net.pack_params()
+
+    if optimizer == "sgd":
+        theta_opt, history = sgd(
+            Neural_net.loss_and_grad,
+            Yt,
+            Ct,
+            theta0,
+            lr=lr,
+            batch_size=batch_size,
+            num_epochs=num_epochs,
+            Xv=Yv,
+            Cv=Cv,
+            acc_fn=Neural_net.predict_accuracy,
+            subsample_size=subsample_size,
+            lr_decay=lr_decay,
+            gamma=gamma,
+            seed=seed,
+            nesterov=nesterov,
+        )
+    elif optimizer == "rmsprop":
+        theta_opt, history = rmsprop(
+            Neural_net.loss_and_grad,
+            Yt,
+            Ct,
+            theta0,
+            lr=lr,
+            batch_size=batch_size,
+            num_epochs=num_epochs,
+            rho=rho,
+            eps=eps,
+            Xv=Yv,
+            Cv=Cv,
+            acc_fn=Neural_net.predict_accuracy,
+            subsample_size=subsample_size,
+            lr_decay=lr_decay,
+            seed=seed,
+        )
+    else:
+        raise ValueError(f"Unknown optimizer '{optimizer}'. Expected 'sgd' or 'rmsprop'.")
+
+    Neural_net.unpack_params(theta_opt)
+    return Neural_net, theta_opt, history
 
 
 def plot_part2_comparison(
@@ -89,9 +152,34 @@ def plot_part2_comparison(
     Returns:
         None: Saves the figure to disk and closes the Matplotlib handle.
     """
-    # TODO: Create 1x2 subplots plotting `train_loss` and `val_acc` for each entry in `runs`
-    #     and save to os.path.join(out_dir, out_filename).
-    raise NotImplementedError
+    os.makedirs(out_dir, exist_ok=True)
+    title_name = os.path.splitext(dataset_name)[0]
+    fig,(ax_loss,ax_acc) = plt.subplots(1,2,figsize=(12,4.5))
+    for label, history in runs.items():
+        train_loss = history["train_loss"]
+        epochs_loss = np.arange(1,len(train_loss)+1)
+        ax_loss.plot(epochs_loss,train_loss,line_width =2,label=label)
+        val_acc = history.get("val_acc", [])
+        if val_acc:
+            epochs_acc = np.arange(1, len(val_acc) + 1)
+            ax_acc.plot(epochs_acc, val_acc, linewidth=2, label=label)
+    ax_loss.set_title(f"{title_name} — Training Loss")
+    ax_loss.set_xlabel("Epoch")
+    ax_loss.set_ylabel("Cross-Entropy Loss")
+    ax_loss.grid(True, alpha=0.3)
+    ax_loss.legend(fontsize=8)
+
+    ax_acc.set_title(f"{title_name} — Validation Accuracy")
+    ax_acc.set_xlabel("Epoch")
+    ax_acc.set_ylabel("Accuracy (%)")
+    ax_acc.grid(True, alpha=0.3)
+    ax_acc.legend(fontsize=8)
+
+    fig.tight_layout()
+    save_path = os.path.join(out_dir, out_filename)
+    fig.savefig(save_path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Saved plot -> {save_path}")
 
 
 if __name__ == "__main__":
@@ -102,4 +190,6 @@ if __name__ == "__main__":
     #   (a) Architecture comparison: MLP vs. ResNet (varying depth / hidden_dim)
     #   (b) Activation comparison: tanh vs. relu
     #   (c) Optimizer & hyperparameter comparison: Momentum vs. RMSProp
-    print("Skeleton ready: implement TODO blocks in activations.py, layers.py, neural_net.py, and train_nn_part2.py.")
+    #   (d) Optimizer & hyperparameter comparsion: Momentum vs. RMSProp vs. sgd
+    # might cut d not sure if it still needed
+    
