@@ -158,7 +158,7 @@ def plot_part2_comparison(
     for label, history in runs.items():
         train_loss = history["train_loss"]
         epochs_loss = np.arange(1,len(train_loss)+1)
-        ax_loss.plot(epochs_loss,train_loss,line_width =2,label=label)
+        ax_loss.plot(epochs_loss,train_loss,linewidth =2,label=label)
         val_acc = history.get("val_acc", [])
         if val_acc:
             epochs_acc = np.arange(1, len(val_acc) + 1)
@@ -181,6 +181,30 @@ def plot_part2_comparison(
     plt.close(fig)
     print(f"Saved plot -> {save_path}")
 
+def run_experiment(
+    dataset_name: str,
+    title_tag: str,
+    configs: List[Tuple[str, dict]],
+    shared_kwargs: dict,
+    out_filename: str,
+) -> None:
+    """Train a list of `(label, overrides)` configs, print final metrics, and save one 2-panel plot."""
+    print(f"\n--- {title_tag} ---")
+    runs: Dict[str, Dict[str, List[float]]] = {}
+
+    for label, overrides in configs:
+        # Merge dicts so any key in `overrides` replaces its default in `shared_kwargs`
+        cfg = {**shared_kwargs, **overrides}
+        _, _, history = train_single_network(dataset_name, **cfg)
+        runs[label] = history
+
+        print(
+            f"  {label:30s} | final loss={history['train_loss'][-1]:.4f} "
+            f"| final val_acc={history['val_acc'][-1]:.2f}% "
+            f"| best val_acc={max(history['val_acc']):.2f}%"
+        )
+
+    plot_part2_comparison(dataset_name, runs, out_filename=out_filename)
 
 if __name__ == "__main__":
     os.makedirs(FIG_PART2_DIR, exist_ok=True)
@@ -192,4 +216,61 @@ if __name__ == "__main__":
     #   (c) Optimizer & hyperparameter comparison: Momentum vs. RMSProp
     #   (d) Optimizer & hyperparameter comparsion: Momentum vs. RMSProp vs. sgd
     # might cut d not sure if it still needed
-    
+    os.makedirs(FIG_PART2_DIR, exist_ok=True)
+    DATASETS = ["PeaksData.mat", "GMMData.mat", "SwissRollData.mat"]
+
+    # Held constant across every run unless explicitly overridden
+    BASE_CFG = dict(batch_size=64, num_epochs=100, seed=42)
+
+    for dataset_name in DATASETS:
+        stem = os.path.splitext(dataset_name)[0].lower()  # "PeaksData.mat" -> "peaksdata"
+        print(f"\n================ {dataset_name} ================")
+
+        # (a) Architecture: MLP vs. ResNet across depth (L) and width (H)
+        arch_configs = [
+            ("MLP (L=3, H=32)",    dict(arch="mlp",    num_hidden_layers=3, hidden_dim=32)),
+            ("MLP (L=6, H=32)",    dict(arch="mlp",    num_hidden_layers=6, hidden_dim=32)),
+            ("ResNet (L=3, H=32)", dict(arch="resnet", num_hidden_layers=3, hidden_dim=32)),
+            ("ResNet (L=6, H=32)", dict(arch="resnet", num_hidden_layers=6, hidden_dim=32)),
+            ("ResNet (L=3, H=64)", dict(arch="resnet", num_hidden_layers=3, hidden_dim=64)),
+        ]
+        run_experiment(
+            dataset_name,
+            "(a) Architecture (MLP vs. ResNet, depth & width)",
+            arch_configs,
+            {**BASE_CFG, "activation": "tanh", "optimizer": "rmsprop", "lr": 0.005},
+            f"{stem}_arch_comparison.png",
+        )
+
+        # (b) Activation: tanh vs. relu (same depth, width, and optimizer)
+        act_configs = [
+            ("MLP (tanh)",    dict(arch="mlp",    activation="tanh")),
+            ("MLP (relu)",    dict(arch="mlp",    activation="relu")),
+            ("ResNet (tanh)", dict(arch="resnet", activation="tanh")),
+            ("ResNet (relu)", dict(arch="resnet", activation="relu")),
+        ]
+        run_experiment(
+            dataset_name,
+            "(b) Activation (tanh vs. relu)",
+            act_configs,
+            {**BASE_CFG, "hidden_dim": 32, "num_hidden_layers": 3, "optimizer": "rmsprop", "lr": 0.005},
+            f"{stem}_activation_comparison.png",
+        )
+
+        # (c) Optimizer & hyperparameters: Vanilla SGD vs. Momentum vs. Nesterov vs. RMSProp
+        # Note: with gamma=0.9, SGD's effective step is ~lr / (1 - gamma) = 10 * lr,
+        # so Vanilla SGD (gamma=0.0) uses a larger lr to keep the comparison fair.
+        opt_configs = [
+            ("Vanilla SGD (lr=0.05)",          dict(optimizer="sgd",     lr=0.05,  gamma=0.0)),
+            ("SGD+Momentum (lr=0.005, g=0.9)", dict(optimizer="sgd",     lr=0.005, gamma=0.9)),
+            ("SGD+Nesterov (lr=0.005, g=0.9)", dict(optimizer="sgd",     lr=0.005, gamma=0.9, nesterov=True)),
+            ("RMSProp (lr=0.001, r=0.9)",      dict(optimizer="rmsprop", lr=0.001, rho=0.9)),
+            ("RMSProp (lr=0.005, r=0.9)",      dict(optimizer="rmsprop", lr=0.005, rho=0.9)),
+        ]
+        run_experiment(
+            dataset_name,
+            "(c) Optimizer (Vanilla SGD vs. Momentum vs. RMSProp)",
+            opt_configs,
+            {**BASE_CFG, "arch": "resnet", "activation": "tanh", "hidden_dim": 32, "num_hidden_layers": 3},
+            f"{stem}_optimizer_comparison.png",
+        )

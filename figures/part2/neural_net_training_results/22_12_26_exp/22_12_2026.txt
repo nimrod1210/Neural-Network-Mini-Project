@@ -1,0 +1,61 @@
+22.12.2026 Experiments
+======================
+Shared:  batch_size=64, num_epochs=100, lr_decay=1.0, seed=42
+(a) Arch: activation=tanh, optimizer=rmsprop, lr=0.005, rho=0.9
+(b) Act:  hidden_dim=32, num_hidden_layers=3, optimizer=rmsprop, lr=0.005, rho=0.9
+(c) Opt:  arch=resnet, activation=tanh, hidden_dim=32, num_hidden_layers=3
+
++-------------------+----------+--------------------------------+------------+---------------+--------------+
+| Dataset           | Exp      | Configuration                  | Final Loss | Final Val Acc | Best Val Acc |
++-------------------+----------+--------------------------------+------------+---------------+--------------+
+| PeaksData.mat     | (a) Arch | MLP (L=3, H=32)                |     0.2237 |        92.46% |       93.12% |
+| PeaksData.mat     | (a) Arch | MLP (L=6, H=32)                |     0.2978 |        90.61% |       92.50% |
+| PeaksData.mat     | (a) Arch | ResNet (L=3, H=32)             |     0.2410 |        92.40% |       93.14% |
+| PeaksData.mat     | (a) Arch | ResNet (L=6, H=32)             |     0.2779 |        91.50% |       92.74% |
+| PeaksData.mat     | (a) Arch | ResNet (L=3, H=64)             |     0.2790 |        91.04% |       92.61% |
++-------------------+----------+--------------------------------+------------+---------------+--------------+
+| PeaksData.mat     | (b) Act  | MLP (tanh)                     |     0.2237 |        92.46% |       93.12% |
+| PeaksData.mat     | (b) Act  | MLP (relu)                     |     0.3069 |        90.82% |       92.78% |
+| PeaksData.mat     | (b) Act  | ResNet (tanh)                  |     0.2410 |        92.40% |       93.14% |
+| PeaksData.mat     | (b) Act  | ResNet (relu)                  |     0.2644 |        91.97% |       93.09% |
++-------------------+----------+--------------------------------+------------+---------------+--------------+
+| PeaksData.mat     | (c) Opt  | Vanilla SGD (lr=0.05)          |     0.2336 |        92.56% |       93.39% |
+| PeaksData.mat     | (c) Opt  | SGD+Momentum (lr=0.005, g=0.9) |     0.2187 |        93.38% |       93.41% |
+| PeaksData.mat     | (c) Opt  | SGD+Nesterov (lr=0.005, g=0.9) |     0.2205 |        93.07% |       93.54% |
+| PeaksData.mat     | (c) Opt  | RMSProp (lr=0.001, r=0.9)      |     0.2261 |        92.99% |       93.28% |
+| PeaksData.mat     | (c) Opt  | RMSProp (lr=0.005, r=0.9)      |     0.2410 |        92.40% |       93.14% |
++-------------------+----------+--------------------------------+------------+---------------+--------------+
+| GMMData.mat       | (a) Arch | MLP (L=3, H=32)                |     0.1180 |        97.18% |       97.38% |
+| GMMData.mat       | (a) Arch | MLP (L=6, H=32)                |     0.1344 |        96.83% |       97.31% |
+| GMMData.mat       | (a) Arch | ResNet (L=3, H=32)             |     0.1409 |        96.93% |       97.31% |
+| GMMData.mat       | (a) Arch | ResNet (L=6, H=32)             |     0.1618 |        96.48% |       97.30% |
+| GMMData.mat       | (a) Arch | ResNet (L=3, H=64)             |     0.1460 |        96.91% |       97.28% |
++-------------------+----------+--------------------------------+------------+---------------+--------------+
+| GMMData.mat       | (b) Act  | MLP (tanh)                     |     0.1180 |        97.18% |       97.38% |
+| GMMData.mat       | (b) Act  | MLP (relu)                     |     0.2019 |        95.63% |       97.23% |
+| GMMData.mat       | (b) Act  | ResNet (tanh)                  |     0.1409 |        96.93% |       97.31% |
+| GMMData.mat       | (b) Act  | ResNet (relu)                  |     0.1647 |        96.86% |       97.15% |
++-------------------+----------+--------------------------------+------------+---------------+--------------+
+| GMMData.mat       | (c) Opt  | Vanilla SGD (lr=0.05)          |     0.1305 |        97.14% |       97.30% |
+| GMMData.mat       | (c) Opt  | SGD+Momentum (lr=0.005, g=0.9) |     0.1291 |        97.25% |       97.30% |
+| GMMData.mat       | (c) Opt  | SGD+Nesterov (lr=0.005, g=0.9) |     0.1292 |        97.22% |       97.38% |
+| GMMData.mat       | (c) Opt  | RMSProp (lr=0.001, r=0.9)      |     0.1314 |        97.04% |       97.39% |
+| GMMData.mat       | (c) Opt  | RMSProp (lr=0.005, r=0.9)      |     0.1409 |        96.93% |       97.31% |
++-------------------+----------+--------------------------------+------------+---------------+--------------+
+| SwissRollData.mat | (a) Arch | MLP (L=3, H=32)                |     0.1128 |        97.00% |       97.30% |
+| SwissRollData.mat | (a) Arch | MLP (L=6, H=32)                |     0.1263 |        96.70% |       97.16% |
+| SwissRollData.mat | (a) Arch | ResNet (L=3, H=32)             |     0.1342 |        96.68% |       97.12% |
+| SwissRollData.mat | (a) Arch | ResNet (L=6, H=32)             |     0.2034 |        92.52% |       96.92% |
+| SwissRollData.mat | (a) Arch | ResNet (L=3, H=64)             |     0.6938 |        45.32% |       57.84% |
++-------------------+----------+--------------------------------+------------+---------------+--------------+
+| SwissRollData.mat | (b) Act  | MLP (tanh)                     |     0.1128 |        97.00% |       97.30% |
+| SwissRollData.mat | (b) Act  | MLP (relu)                     |     0.1182 |        96.88% |       97.42% |
+| SwissRollData.mat | (b) Act  | ResNet (tanh)                  |     0.1342 |        96.68% |       97.12% |
+| SwissRollData.mat | (b) Act  | ResNet (relu)                  |     0.1149 |        97.12% |       97.34% |
++-------------------+----------+--------------------------------+------------+---------------+--------------+
+| SwissRollData.mat | (c) Opt  | Vanilla SGD (lr=0.05)          |     0.1322 |        96.72% |       97.06% |
+| SwissRollData.mat | (c) Opt  | SGD+Momentum (lr=0.005, g=0.9) |     0.1281 |        96.60% |       97.24% |
+| SwissRollData.mat | (c) Opt  | SGD+Nesterov (lr=0.005, g=0.9) |     0.1288 |        96.74% |       97.26% |
+| SwissRollData.mat | (c) Opt  | RMSProp (lr=0.001, r=0.9)      |     0.1215 |        96.78% |       97.34% |
+| SwissRollData.mat | (c) Opt  | RMSProp (lr=0.005, r=0.9)      |     0.1342 |        96.68% |       97.12% |
++-------------------+----------+--------------------------------+------------+---------------+--------------+
