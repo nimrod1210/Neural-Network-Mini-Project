@@ -18,7 +18,7 @@ def tanh_activation(Z: np.ndarray) -> np.ndarray:
     Returns:
         np.ndarray, shape (n_out, m): Activated outputs in (-1, 1).
     """
-    #Implement element-wise tanh(Z)
+    #Implements element-wise tanh(Z)
     return np.tanh(Z)
 
 
@@ -34,7 +34,7 @@ def tanh_derivative(Z: np.ndarray) -> np.ndarray:
     Returns:
         np.ndarray, shape (n_out, m): Element-wise local derivative dY / dZ.
     """
-    #Implement 1.0 - np.tanh(Z) ** 2
+    #Implements 1.0 - np.tanh(Z) ** 2
     neg_Z = np.negative(np.power(tanh_activation(Z),2.0))#- np.tanh(Z) ** 2
     return np.add(neg_Z,1.0)
 
@@ -50,7 +50,7 @@ def relu_activation(Z: np.ndarray) -> np.ndarray:
     Returns:
         np.ndarray, shape (n_out, m): Activated outputs in [0, inf).
     """
-    # Implement np.maximum(0.0, Z)
+    # Implements np.maximum(0.0, Z)
     return np.maximum(0.0,Z)
 
 
@@ -66,7 +66,7 @@ def relu_derivative(Z: np.ndarray) -> np.ndarray:
     Returns:
         np.ndarray, shape (n_out, m): Binary mask (float64) of shape (n_out, m).
     """
-    # Implement (Z > 0).astype(Z.dtype)
+    # Implements (Z > 0).astype(Z.dtype)
     return np.where(Z > 0, 1.0, 0.0)
 
 
