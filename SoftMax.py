@@ -50,7 +50,7 @@ def softmax_loss(X, C, W):
     log_softmax = Z - np.log(exp_Z_sum) ## AVOID UNDERFLOW
     ## Z-log(exp_Z_sum) = log(exp_Z) - log(exp_Z_sum) =log(exp_Z/exp_Z_sum)
     ## log(1) = 0 --> not increasing the error , log(0) = -inf --> increasing the error. safe calcluation to avoid underflow 
-    loss = (-1/m) * np.sum(C.T * np.log(softmax))
+    loss = (-1/m) * np.sum(C.T * log_softmax)
     grad = X @ (softmax - C.T) / m      ## gradient w.r.t the weights
     return loss, grad
 
