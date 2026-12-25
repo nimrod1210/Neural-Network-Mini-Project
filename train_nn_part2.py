@@ -225,15 +225,17 @@ if __name__ == "__main__":
     for dataset_name in DATASETS:
         stem = os.path.splitext(dataset_name)[0].lower()  # "PeaksData.mat" -> "peaksdata"
         print(f"\n================ {dataset_name} ================")
-
+        
+        
+        """ 
         # (a) Architecture: MLP vs. ResNet across depth (L) and width (H)
         arch_configs = [
-            ("MLP (L=3, H=32)",    dict(arch="mlp",    num_hidden_layers=3, hidden_dim=32)),
-            ("MLP (L=6, H=32)",    dict(arch="mlp",    num_hidden_layers=6, hidden_dim=32)),
-            ("ResNet (L=3, H=32)", dict(arch="resnet", num_hidden_layers=3, hidden_dim=32)),
-            ("ResNet (L=6, H=32)", dict(arch="resnet", num_hidden_layers=6, hidden_dim=32)),
-            ("ResNet (L=3, H=64)", dict(arch="resnet", num_hidden_layers=3, hidden_dim=64)),
-        ]
+                            ("MLP (L=3, H=32)",    dict(arch="mlp",    num_hidden_layers=3, hidden_dim=32)),
+                            ("MLP (L=6, H=32)",    dict(arch="mlp",    num_hidden_layers=6, hidden_dim=32)),
+                            ("ResNet (L=3, H=32)", dict(arch="resnet", num_hidden_layers=3, hidden_dim=32)),
+                            ("ResNet (L=6, H=32)", dict(arch="resnet", num_hidden_layers=6, hidden_dim=32)),
+                            ("ResNet (L=3, H=64)", dict(arch="resnet", num_hidden_layers=3, hidden_dim=64)),
+                        ]
         run_experiment(
             dataset_name,
             "(a) Architecture (MLP vs. ResNet, depth & width)",
@@ -273,4 +275,51 @@ if __name__ == "__main__":
             opt_configs,
             {**BASE_CFG, "arch": "resnet", "activation": "tanh", "hidden_dim": 32, "num_hidden_layers": 3},
             f"{stem}_optimizer_comparison.png",
+        ) """
+        arch_configs = [
+                    ("MLP (L=3, H=32)",    dict(arch="mlp",    num_hidden_layers=3, hidden_dim=32)),
+                    ("MLP (L=6, H=32)",    dict(arch="mlp",    num_hidden_layers=6, hidden_dim=32)),
+                    ("ResNet (L=3, H=32)", dict(arch="resnet", num_hidden_layers=3, hidden_dim=32)),
+                    ("ResNet (L=6, H=32)", dict(arch="resnet", num_hidden_layers=6, hidden_dim=32)),
+                    ("ResNet (L=3, H=64)", dict(arch="resnet", num_hidden_layers=3, hidden_dim=64)),
+                ]
+        # (a) Architecture — Round 2 (lr=0.001, lr_decay=0.98)
+        run_experiment(
+            dataset_name,
+            "(a) Architecture R2 (lr=0.001, decay=0.98)",
+            arch_configs,
+            {**BASE_CFG, "activation": "tanh", "optimizer": "rmsprop", "lr": 0.001, "lr_decay": 0.98},
+            f"{stem}_arch_comparison_r2.png",
+        )
+
+        # (b) Activation — Round 2 (lr=0.001, lr_decay=0.98)
+        act_configs = [
+                    ("MLP (tanh)",    dict(arch="mlp",    activation="tanh")),
+                    ("MLP (relu)",    dict(arch="mlp",    activation="relu")),
+                    ("ResNet (tanh)", dict(arch="resnet", activation="tanh")),
+                    ("ResNet (relu)", dict(arch="resnet", activation="relu")),
+                ]
+        run_experiment(
+            dataset_name,
+            "(b) Activation R2 (lr=0.001, decay=0.98)",
+            act_configs,
+            {**BASE_CFG, "hidden_dim": 32, "num_hidden_layers": 3, "optimizer": "rmsprop", "lr": 0.001, "lr_decay": 0.98},
+            f"{stem}_activation_comparison_r2.png",
+        )
+
+        # (c) Optimizer & Hyperparameters — Round 2 (decay + stronger momentum + rho=0.99)
+        opt_configs_r2 = [
+            ("Vanilla SGD (lr=0.05, d=0.98)",        dict(optimizer="sgd",     lr=0.05,  gamma=0.0,  lr_decay=0.98)),
+            ("SGD+Mom (lr=0.005, g=0.9, d=0.98)",      dict(optimizer="sgd",     lr=0.005, gamma=0.9,  lr_decay=0.98)),
+            ("SGD+Mom (lr=0.01, g=0.9, d=0.98)",       dict(optimizer="sgd",     lr=0.01,  gamma=0.9,  lr_decay=0.98)),
+            ("SGD+Nest (lr=0.005, g=0.95, d=0.98)",    dict(optimizer="sgd",     lr=0.005, gamma=0.95, lr_decay=0.98, nesterov=True)),
+            ("RMSProp (lr=0.001, r=0.9, d=0.98)",      dict(optimizer="rmsprop", lr=0.001, rho=0.9,    lr_decay=0.98)),
+            ("RMSProp (lr=0.003, r=0.99, d=0.97)",     dict(optimizer="rmsprop", lr=0.003, rho=0.99,   lr_decay=0.97)),
+        ]
+        run_experiment(
+            dataset_name,
+            "(c) Optimizer R2 (decay, momentum & rho)",
+            opt_configs_r2,
+            {**BASE_CFG, "arch": "resnet", "activation": "tanh", "hidden_dim": 32, "num_hidden_layers": 3},
+            f"{stem}_optimizer_comparison_r2.png",
         )

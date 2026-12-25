@@ -1,0 +1,135 @@
+new hyper paramters ran
+arch_configs = [
+                    ("MLP (L=3, H=32)",    dict(arch="mlp",    num_hidden_layers=3, hidden_dim=32)),
+                    ("MLP (L=6, H=32)",    dict(arch="mlp",    num_hidden_layers=6, hidden_dim=32)),
+                    ("ResNet (L=3, H=32)", dict(arch="resnet", num_hidden_layers=3, hidden_dim=32)),
+                    ("ResNet (L=6, H=32)", dict(arch="resnet", num_hidden_layers=6, hidden_dim=32)),
+                    ("ResNet (L=3, H=64)", dict(arch="resnet", num_hidden_layers=3, hidden_dim=64)),
+                ]
+        # (a) Architecture — Round 2 (lr=0.001, lr_decay=0.98)
+        run_experiment(
+            dataset_name,
+            "(a) Architecture R2 (lr=0.001, decay=0.98)",
+            arch_configs,
+            {**BASE_CFG, "activation": "tanh", "optimizer": "rmsprop", "lr": 0.001, "lr_decay": 0.98},
+            f"{stem}_arch_comparison_r2.png",
+        )
+
+        # (b) Activation — Round 2 (lr=0.001, lr_decay=0.98)
+        act_configs = [
+                    ("MLP (tanh)",    dict(arch="mlp",    activation="tanh")),
+                    ("MLP (relu)",    dict(arch="mlp",    activation="relu")),
+                    ("ResNet (tanh)", dict(arch="resnet", activation="tanh")),
+                    ("ResNet (relu)", dict(arch="resnet", activation="relu")),
+                ]
+        run_experiment(
+            dataset_name,
+            "(b) Activation R2 (lr=0.001, decay=0.98)",
+            act_configs,
+            {**BASE_CFG, "hidden_dim": 32, "num_hidden_layers": 3, "optimizer": "rmsprop", "lr": 0.001, "lr_decay": 0.98},
+            f"{stem}_activation_comparison_r2.png",
+        )
+
+        # (c) Optimizer & Hyperparameters — Round 2 (decay + stronger momentum + rho=0.99)
+        opt_configs_r2 = [
+            ("Vanilla SGD (lr=0.05, d=0.98)",        dict(optimizer="sgd",     lr=0.05,  gamma=0.0,  lr_decay=0.98)),
+            ("SGD+Mom (lr=0.005, g=0.9, d=0.98)",      dict(optimizer="sgd",     lr=0.005, gamma=0.9,  lr_decay=0.98)),
+            ("SGD+Mom (lr=0.01, g=0.9, d=0.98)",       dict(optimizer="sgd",     lr=0.01,  gamma=0.9,  lr_decay=0.98)),
+            ("SGD+Nest (lr=0.005, g=0.95, d=0.98)",    dict(optimizer="sgd",     lr=0.005, gamma=0.95, lr_decay=0.98, nesterov=True)),
+            ("RMSProp (lr=0.001, r=0.9, d=0.98)",      dict(optimizer="rmsprop", lr=0.001, rho=0.9,    lr_decay=0.98)),
+            ("RMSProp (lr=0.003, r=0.99, d=0.97)",     dict(optimizer="rmsprop", lr=0.003, rho=0.99,   lr_decay=0.97)),
+        ]
+        run_experiment(
+            dataset_name,
+            "(c) Optimizer R2 (decay, momentum & rho)",
+            opt_configs_r2,
+            {**BASE_CFG, "arch": "resnet", "activation": "tanh", "hidden_dim": 32, "num_hidden_layers": 3},
+            f"{stem}_optimizer_comparison_r2.png",
+        )
+in (a) reduced lr from 0.005 to 0.001 and added lr_decay=0.98 in order to see whether the smaller step 
+calms ResNet (L=6, H=32) volatility and lets ResNet (L=3, H=64) break off the 0.6938 ($\ln 2$) plateau 
+it stucks on in SwissRollData.mat.
+
+in (b) same switch as (a) to find the reason why it start so well with relu on SwissRollData 
+in regards to the accuracy. its apprnt in swissrolldata_activation_comparison in the 22_12_26 comparsion 
+it gets great acurracy persentage and very low loss from the first few epochs tho one whould expect more
+gradutal improvement
+
+in (c) :
+Vanilla SGD (lr=0.05, d=0.98) — direct before/after vs. lr_decay=1.0 to verify decay removes the late 
+spikes on PeaksData.mat and SwissRollData.mat.
+SGD+Momentum (lr=0.005, g=0.9, d=0.98) — direct before/after on Round 1's lowest-loss PeaksData.mat 
+winner (0.2187).
+SGD+Momentum (lr=0.01, g=0.9, d=0.98) — doubles the initial effective step (~0.10 decaying to ~0.013) to 
+test faster escape from the SwissRollData.mat plateau.
+SGD+Nesterov (lr=0.005, g=0.95, d=0.98) — bumps gamma to 0.95 (also ~0.10 effective step, with longer 
+directional memory) since Nesterov escaped first among the SGD variants on SwissRollData.mat.
+RMSProp (lr=0.001, r=0.9, d=0.98) — direct before/after on Round 1's strongest overall RMSProp config to 
+tighten the final vs. best val_acc gap.
+RMSProp (lr=0.003, r=0.99, d=0.97) — starts faster than 0.001 (decays through 0.001 around epoch 36 and 
+down to ~0.00014 at epoch 100) while rho=0.99 smooths squared-gradient variance to avoid the lr=0.005 
+noise.
+25.12.2026 Experiments (Round 2)
+================================
+Shared:  batch_size=64, num_epochs=100, seed=42
+(a) Arch: activation=tanh, optimizer=rmsprop, lr=0.001, rho=0.9, lr_decay=0.98
+(b) Act:  hidden_dim=32, num_hidden_layers=3, optimizer=rmsprop, lr=0.001, rho=0.9, lr_decay=0.98
+(c) Opt:  arch=resnet, activation=tanh, hidden_dim=32, num_hidden_layers=3
+
++-------------------+----------+-------------------------------------+------------+---------------+--------------+
+| Dataset           | Exp      | Configuration                       | Final Loss | Final Val Acc | Best Val Acc |
++-------------------+----------+-------------------------------------+------------+---------------+--------------+
+| PeaksData.mat     | (a) Arch | MLP (L=3, H=32)                     |     0.2232 |        93.42% |       93.62% |
+| PeaksData.mat     | (a) Arch | MLP (L=6, H=32)                     |     0.2131 |        93.28% |       93.71% |
+| PeaksData.mat     | (a) Arch | ResNet (L=3, H=32)                  |     0.2236 |        93.49% |       93.68% |
+| PeaksData.mat     | (a) Arch | ResNet (L=6, H=32)                  |     0.2096 |        93.26% |       93.66% |
+| PeaksData.mat     | (a) Arch | ResNet (L=3, H=64)                  |     0.2178 |        93.04% |       93.50% |
++-------------------+----------+-------------------------------------+------------+---------------+--------------+
+| PeaksData.mat     | (b) Act  | MLP (tanh)                          |     0.2232 |        93.42% |       93.62% |
+| PeaksData.mat     | (b) Act  | MLP (relu)                          |     0.2282 |        93.39% |       93.58% |
+| PeaksData.mat     | (b) Act  | ResNet (tanh)                       |     0.2236 |        93.49% |       93.68% |
+| PeaksData.mat     | (b) Act  | ResNet (relu)                       |     0.2120 |        93.33% |       93.60% |
++-------------------+----------+-------------------------------------+------------+---------------+--------------+
+| PeaksData.mat     | (c) Opt  | Vanilla SGD (lr=0.05, d=0.98)       |     0.2212 |        93.39% |       93.62% |
+| PeaksData.mat     | (c) Opt  | SGD+Mom (lr=0.005, g=0.9, d=0.98)   |     0.2206 |        93.58% |       93.68% |
+| PeaksData.mat     | (c) Opt  | SGD+Mom (lr=0.01, g=0.9, d=0.98)    |     0.2138 |        93.62% |       93.73% |
+| PeaksData.mat     | (c) Opt  | SGD+Nest (lr=0.005, g=0.95, d=0.98) |     0.2135 |        93.58% |       93.58% |
+| PeaksData.mat     | (c) Opt  | RMSProp (lr=0.001, r=0.9, d=0.98)   |     0.2236 |        93.49% |       93.68% |
+| PeaksData.mat     | (c) Opt  | RMSProp (lr=0.003, r=0.99, d=0.97)  |     0.2122 |        93.39% |       93.74% |
++-------------------+----------+-------------------------------------+------------+---------------+--------------+
+| GMMData.mat       | (a) Arch | MLP (L=3, H=32)                     |     0.1313 |        97.30% |       97.31% |
+| GMMData.mat       | (a) Arch | MLP (L=6, H=32)                     |     0.1234 |        97.18% |       97.28% |
+| GMMData.mat       | (a) Arch | ResNet (L=3, H=32)                  |     0.1327 |        97.31% |       97.42% |
+| GMMData.mat       | (a) Arch | ResNet (L=6, H=32)                  |     0.1152 |        97.07% |       97.38% |
+| GMMData.mat       | (a) Arch | ResNet (L=3, H=64)                  |     0.1227 |        97.26% |       97.42% |
++-------------------+----------+-------------------------------------+------------+---------------+--------------+
+| GMMData.mat       | (b) Act  | MLP (tanh)                          |     0.1313 |        97.30% |       97.31% |
+| GMMData.mat       | (b) Act  | MLP (relu)                          |     0.1386 |        97.22% |       97.31% |
+| GMMData.mat       | (b) Act  | ResNet (tanh)                       |     0.1327 |        97.31% |       97.42% |
+| GMMData.mat       | (b) Act  | ResNet (relu)                       |     0.1334 |        97.26% |       97.34% |
++-------------------+----------+-------------------------------------+------------+---------------+--------------+
+| GMMData.mat       | (c) Opt  | Vanilla SGD (lr=0.05, d=0.98)       |     0.1399 |        97.02% |       97.14% |
+| GMMData.mat       | (c) Opt  | SGD+Mom (lr=0.005, g=0.9, d=0.98)   |     0.1400 |        97.02% |       97.12% |
+| GMMData.mat       | (c) Opt  | SGD+Mom (lr=0.01, g=0.9, d=0.98)    |     0.1293 |        97.25% |       97.42% |
+| GMMData.mat       | (c) Opt  | SGD+Nest (lr=0.005, g=0.95, d=0.98) |     0.1289 |        97.15% |       97.36% |
+| GMMData.mat       | (c) Opt  | RMSProp (lr=0.001, r=0.9, d=0.98)   |     0.1327 |        97.31% |       97.42% |
+| GMMData.mat       | (c) Opt  | RMSProp (lr=0.003, r=0.99, d=0.97)  |     0.1151 |        97.25% |       97.39% |
++-------------------+----------+-------------------------------------+------------+---------------+--------------+
+| SwissRollData.mat | (a) Arch | MLP (L=3, H=32)                     |     0.1178 |        97.24% |       97.28% |
+| SwissRollData.mat | (a) Arch | MLP (L=6, H=32)                     |     0.1078 |        97.32% |       97.42% |
+| SwissRollData.mat | (a) Arch | ResNet (L=3, H=32)                  |     0.1213 |        97.34% |       97.34% |
+| SwissRollData.mat | (a) Arch | ResNet (L=6, H=32)                  |     0.1072 |        97.24% |       97.36% |
+| SwissRollData.mat | (a) Arch | ResNet (L=3, H=64)                  |     0.1166 |        97.32% |       97.48% |
++-------------------+----------+-------------------------------------+------------+---------------+--------------+
+| SwissRollData.mat | (b) Act  | MLP (tanh)                          |     0.1178 |        97.24% |       97.28% |
+| SwissRollData.mat | (b) Act  | MLP (relu)                          |     0.1127 |        97.30% |       97.42% |
+| SwissRollData.mat | (b) Act  | ResNet (tanh)                       |     0.1213 |        97.34% |       97.34% |
+| SwissRollData.mat | (b) Act  | ResNet (relu)                       |     0.1124 |        97.36% |       97.46% |
++-------------------+----------+-------------------------------------+------------+---------------+--------------+
+| SwissRollData.mat | (c) Opt  | Vanilla SGD (lr=0.05, d=0.98)       |     0.6349 |        53.84% |       61.44% |
+| SwissRollData.mat | (c) Opt  | SGD+Mom (lr=0.005, g=0.9, d=0.98)   |     0.6348 |        53.46% |       60.78% |
+| SwissRollData.mat | (c) Opt  | SGD+Mom (lr=0.01, g=0.9, d=0.98)    |     0.1235 |        97.10% |       97.34% |
+| SwissRollData.mat | (c) Opt  | SGD+Nest (lr=0.005, g=0.95, d=0.98) |     0.1288 |        96.94% |       97.16% |
+| SwissRollData.mat | (c) Opt  | RMSProp (lr=0.001, r=0.9, d=0.98)   |     0.1213 |        97.34% |       97.34% |
+| SwissRollData.mat | (c) Opt  | RMSProp (lr=0.003, r=0.99, d=0.97)  |     0.6640 |        56.38% |       60.78% |
++-------------------+----------+-------------------------------------+------------+---------------+--------------+
