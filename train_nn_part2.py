@@ -306,7 +306,7 @@ if __name__ == "__main__":
             {**BASE_CFG, "hidden_dim": 32, "num_hidden_layers": 3, "optimizer": "rmsprop", "lr": 0.001, "lr_decay": 0.98},
             f"{stem}_activation_comparison_r2.png",
         )
-
+        """ 
         # (c) Optimizer & Hyperparameters — Round 2 (decay + stronger momentum + rho=0.99)
         opt_configs_r2 = [
             ("Vanilla SGD (lr=0.05, d=0.98)",        dict(optimizer="sgd",     lr=0.05,  gamma=0.0,  lr_decay=0.98)),
@@ -322,4 +322,22 @@ if __name__ == "__main__":
             opt_configs_r2,
             {**BASE_CFG, "arch": "resnet", "activation": "tanh", "hidden_dim": 32, "num_hidden_layers": 3},
             f"{stem}_optimizer_comparison_r2.png",
+        ) """
+        # (c) Optimizer — Round 3: isolate rho=0.99 vs. lr_decay=0.97 on RMSProp,
+        # and test gentler decay (d=0.99) on the weaker SGD configs.
+        opt_configs_r3 = [
+            ("Vanilla SGD (lr=0.05, d=0.99)",      dict(optimizer="sgd",     lr=0.05,  gamma=0.0,  lr_decay=0.99)),
+            ("SGD+Mom (lr=0.005, g=0.9, d=0.99)",  dict(optimizer="sgd",     lr=0.005, gamma=0.9,  lr_decay=0.99)),
+            ("RMSProp (lr=0.003, r=0.9, d=0.97)",  dict(optimizer="rmsprop", lr=0.003, rho=0.9,    lr_decay=0.97)),
+            ("RMSProp (lr=0.003, r=0.9, d=0.99)",  dict(optimizer="rmsprop", lr=0.003, rho=0.9,    lr_decay=0.99)),
+            ("RMSProp (lr=0.003, r=0.99, d=0.97)", dict(optimizer="rmsprop", lr=0.003, rho=0.99,   lr_decay=0.97)),
+            ("RMSProp (lr=0.003, r=0.99, d=0.99)", dict(optimizer="rmsprop", lr=0.003, rho=0.99,   lr_decay=0.99)),
+        ]
+        run_experiment(
+            dataset_name,
+            "(c) Optimizer R3 (isolate rho & decay)",
+            opt_configs_r3,
+            {**BASE_CFG, "arch": "resnet", "activation": "tanh", "hidden_dim": 32, "num_hidden_layers": 3},
+            f"{stem}_optimizer_comparison_r3.png",
         )
+

@@ -1,0 +1,49 @@
+# (c) Optimizer — Round 3: isolate rho=0.99 vs. lr_decay=0.97 on RMSProp,
+        # and test gentler decay (d=0.99) on the weaker SGD configs.
+        opt_configs_r3 = [
+            ("Vanilla SGD (lr=0.05, d=0.99)",      dict(optimizer="sgd",     lr=0.05,  gamma=0.0,  lr_decay=0.99)),
+            ("SGD+Mom (lr=0.005, g=0.9, d=0.99)",  dict(optimizer="sgd",     lr=0.005, gamma=0.9,  lr_decay=0.99)),
+            ("RMSProp (lr=0.003, r=0.9, d=0.97)",  dict(optimizer="rmsprop", lr=0.003, rho=0.9,    lr_decay=0.97)),
+            ("RMSProp (lr=0.003, r=0.9, d=0.99)",  dict(optimizer="rmsprop", lr=0.003, rho=0.9,    lr_decay=0.99)),
+            ("RMSProp (lr=0.003, r=0.99, d=0.97)", dict(optimizer="rmsprop", lr=0.003, rho=0.99,   lr_decay=0.97)),
+            ("RMSProp (lr=0.003, r=0.99, d=0.99)", dict(optimizer="rmsprop", lr=0.003, rho=0.99,   lr_decay=0.99)),
+        ]
+        run_experiment(
+            dataset_name,
+            "(c) Optimizer R3 (isolate rho & decay)",
+            opt_configs_r3,
+            {**BASE_CFG, "arch": "resnet", "activation": "tanh", "hidden_dim": 32, "num_hidden_layers": 3},
+            f"{stem}_optimizer_comparison_r3.png",
+        )
+this was ment for isolating the diffrence bewen rho and lr_decay
+26.12.2026 Experiments (Round 3 — Optimizer Follow-up)
+======================================================
+Shared:  batch_size=64, num_epochs=100, seed=42
+(a) Arch: identical to 25.12.2026 Round 2 (exact match across all 3 datasets)
+(b) Act:  identical to 25.12.2026 Round 2 (exact match across all 3 datasets)
+(c) Opt:  arch=resnet, activation=tanh, hidden_dim=32, num_hidden_layers=3
+
++-------------------+------------+-------------------------------------+------------+---------------+--------------+
+| Dataset           | Exp        | Configuration                       | Final Loss | Final Val Acc | Best Val Acc |
++-------------------+------------+-------------------------------------+------------+---------------+--------------+
+| PeaksData.mat     | (c) Opt R3 | Vanilla SGD (lr=0.05, d=0.99)       |     0.2234 |        93.28% |       93.54% |
+| PeaksData.mat     | (c) Opt R3 | SGD+Mom (lr=0.005, g=0.9, d=0.99)   |     0.2179 |        93.65% |       93.65% |
+| PeaksData.mat     | (c) Opt R3 | RMSProp (lr=0.003, r=0.9, d=0.97)   |     0.2113 |        93.31% |       93.66% |
+| PeaksData.mat     | (c) Opt R3 | RMSProp (lr=0.003, r=0.9, d=0.99)   |     0.2186 |        92.99% |       93.55% |
+| PeaksData.mat     | (c) Opt R3 | RMSProp (lr=0.003, r=0.99, d=0.97)  |     0.2122 |        93.39% |       93.74% |
+| PeaksData.mat     | (c) Opt R3 | RMSProp (lr=0.003, r=0.99, d=0.99)  |     0.2266 |        92.72% |       93.62% |
++-------------------+------------+-------------------------------------+------------+---------------+--------------+
+| GMMData.mat       | (c) Opt R3 | Vanilla SGD (lr=0.05, d=0.99)       |     0.1341 |        97.15% |       97.26% |
+| GMMData.mat       | (c) Opt R3 | SGD+Mom (lr=0.005, g=0.9, d=0.99)   |     0.1338 |        97.17% |       97.25% |
+| GMMData.mat       | (c) Opt R3 | RMSProp (lr=0.003, r=0.9, d=0.97)   |     0.1223 |        97.26% |       97.39% |
+| GMMData.mat       | (c) Opt R3 | RMSProp (lr=0.003, r=0.9, d=0.99)   |     0.1228 |        97.10% |       97.33% |
+| GMMData.mat       | (c) Opt R3 | RMSProp (lr=0.003, r=0.99, d=0.97)  |     0.1151 |        97.25% |       97.39% |
+| GMMData.mat       | (c) Opt R3 | RMSProp (lr=0.003, r=0.99, d=0.99)  |     0.1096 |        97.14% |       97.33% |
++-------------------+------------+-------------------------------------+------------+---------------+--------------+
+| SwissRollData.mat | (c) Opt R3 | Vanilla SGD (lr=0.05, d=0.99)       |     0.2261 |        91.66% |       91.66% |
+| SwissRollData.mat | (c) Opt R3 | SGD+Mom (lr=0.005, g=0.9, d=0.99)   |     0.1965 |        93.96% |       93.96% |
+| SwissRollData.mat | (c) Opt R3 | RMSProp (lr=0.003, r=0.9, d=0.97)   |     0.1242 |        97.24% |       97.34% |
+| SwissRollData.mat | (c) Opt R3 | RMSProp (lr=0.003, r=0.9, d=0.99)   |     0.1383 |        96.64% |       97.06% |
+| SwissRollData.mat | (c) Opt R3 | RMSProp (lr=0.003, r=0.99, d=0.97)  |     0.6640 |        56.38% |       60.78% |
+| SwissRollData.mat | (c) Opt R3 | RMSProp (lr=0.003, r=0.99, d=0.99)  |     0.6388 |        53.26% |       61.18% |
++-------------------+------------+-------------------------------------+------------+---------------+--------------+
