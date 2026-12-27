@@ -47,3 +47,20 @@ Shared:  batch_size=64, num_epochs=100, seed=42
 | SwissRollData.mat | (c) Opt R3 | RMSProp (lr=0.003, r=0.99, d=0.97)  |     0.6640 |        56.38% |       60.78% |
 | SwissRollData.mat | (c) Opt R3 | RMSProp (lr=0.003, r=0.99, d=0.99)  |     0.6388 |        53.26% |       61.18% |
 +-------------------+------------+-------------------------------------+------------+---------------+--------------+
+as we can see here there is a stark improvment for the vanilla sgd on swissroll data jumping from
+53.84% to 91.66% on the final acc jumping from 61.44% to 91.66% on the best acc and dropping the
+loss from 0.6349 to 0.2261 which is rougly 2.8 time smaller los (0.2261*2.8 ~ 0.6349 )
+
+Round 3 (26.12.2026) cleanly separated the effects of rho and lr_decay on RMSProp (lr=0.003) via a
+$2 \times 2$ sweep on ResNet (L=3, H=32, tanh).
+On SwissRollData.mat, rho=0.99 alone caused the stall: both r=0.9 runs escaped to high accuracy 
+(0.1242 / 97.24% final with d=0.97; 0.1383 / 96.64% final with d=0.99), whereas both r=0.99 runs stayed 
+trapped near the plateau (0.6640 / 56.38% with d=0.97 and 0.6388 / 53.26% with d=0.99),
+even though d=0.99 retains more than $3\times$ the step size at epoch 60. Meanwhile, 
+relaxing SGD decay from d=0.98 to d=0.99 freed both previously stranded SGD configs on SwissRollData.mat,
+though they were still descending at epoch 100 (Vanilla SGD: 0.2261 / 91.66% final and best; 
+SGD+Mom: 0.1965 / 93.96% final and best, compared to 0.6349 / 53.84% and 0.6348 / 53.46% at d=0.98). 
+On PeaksData.mat and GMMData.mat, d=0.97 consistently outperformed d=0.99 on validation accuracy across
+RMSProp runs by damping late jitter, although RMSProp (lr=0.003, r=0.99, d=0.99) 
+reached the lowest GMMData.mat training loss across all three rounds (0.1096) and SGD+Mom (lr=0.005, g=0.9, d=0.99) 
+reached the highest PeaksData.mat final validation accuracy across all rounds (93.65%, 0.00% gap to best).

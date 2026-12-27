@@ -1,0 +1,52 @@
+code used
+if dataset_name == "SwissRollData.mat":
+            rho99_fix_configs = [
+                ("R3 baseline (lr=0.003, d=0.99)",         dict(lr=0.003,  rho=0.99, lr_decay=0.99)),
+                ("Lower lr (lr=0.001, d=0.99)",            dict(lr=0.001,  rho=0.99, lr_decay=0.99)),
+                ("Lower lr (lr=0.0005, d=0.99)",           dict(lr=0.0005, rho=0.99, lr_decay=0.99)),
+                ("Batch 32 (lr=0.003, d=0.99)",            dict(lr=0.003,  rho=0.99, lr_decay=0.99, batch_size=32)),
+                ("ReLU (lr=0.003, d=0.99)",                dict(lr=0.003,  rho=0.99, lr_decay=0.99, activation="relu")),
+                ("R2 ref (lr=0.001, r=0.9, d=0.98)",       dict(lr=0.001,  rho=0.9,  lr_decay=0.98)),
+            ]
+            run_experiment(
+                dataset_name,
+                "RMSProp r=0.99 Fix Test (SwissRoll)",
+                rho99_fix_configs,
+                {**BASE_CFG, "arch": "resnet", "activation": "tanh", "hidden_dim": 32, "num_hidden_layers": 3, "optimizer": "rmsprop"},
+                f"{stem}_rmsprop_r99_fix.png",
+            )
+
+            # Separate call so 250-epoch curves don't mismatch a 100-epoch x-axis
+            run_experiment(
+                dataset_name,
+                "RMSProp r=0.99 Long Run (250 epochs)",
+                [
+                    ("lr=0.003, r=0.99, d=0.99",  dict(lr=0.003, rho=0.99, lr_decay=0.99)),
+                    ("lr=0.003, r=0.99, d=0.995", dict(lr=0.003, rho=0.99, lr_decay=0.995)),
+                    ("lr=0.003, r=0.99, d=1.0",   dict(lr=0.003, rho=0.99, lr_decay=1.0)),
+                ],
+                {**BASE_CFG, "arch": "resnet", "activation": "tanh", "hidden_dim": 32, "num_hidden_layers": 3, "optimizer": "rmsprop", "num_epochs": 250},
+                f"{stem}_rmsprop_r99_long.png",
+            )
+
+result over view =
+27.12.2026 Experiments (RMSProp r=0.99 Rescue Test — SwissRollData.mat)
+=======================================================================
+Shared:  arch=resnet, activation=tanh, hidden_dim=32, num_hidden_layers=3,
+         optimizer=rmsprop, rho=0.99, batch_size=64, num_epochs=100, seed=42
+         (overrides noted in Configuration; R2 ref uses rho=0.9)
+
++-------------------+------------+------------------------------------+------------+---------------+--------------+
+| Dataset           | Exp        | Configuration                      | Final Loss | Final Val Acc | Best Val Acc |
++-------------------+------------+------------------------------------+------------+---------------+--------------+
+| SwissRollData.mat | r99 Fix    | R3 baseline (lr=0.003, d=0.99)     |     0.6388 |        53.26% |       61.18% |
+| SwissRollData.mat | r99 Fix    | Lower lr (lr=0.001, d=0.99)        |     0.3385 |        89.56% |       89.56% |
+| SwissRollData.mat | r99 Fix    | Lower lr (lr=0.0005, d=0.99)       |     0.1208 |        97.22% |       97.32% |
+| SwissRollData.mat | r99 Fix    | Batch 32 (lr=0.003, d=0.99)        |     0.1119 |        97.18% |       97.28% |
+| SwissRollData.mat | r99 Fix    | ReLU (lr=0.003, d=0.99)            |     0.1038 |        97.20% |       97.38% |
+| SwissRollData.mat | r99 Fix    | R2 ref (lr=0.001, r=0.9, d=0.98)   |     0.1213 |        97.34% |       97.34% |
++-------------------+------------+------------------------------------+------------+---------------+--------------+
+| SwissRollData.mat | r99 (250e) | lr=0.003, r=0.99, d=0.99           |     0.1386 |        97.02% |       97.16% |
+| SwissRollData.mat | r99 (250e) | lr=0.003, r=0.99, d=0.995          |     0.1157 |        97.20% |       97.32% |
+| SwissRollData.mat | r99 (250e) | lr=0.003, r=0.99, d=1.0            |     0.1164 |        97.08% |       97.26% |
++-------------------+------------+------------------------------------+------------+---------------+--------------+
