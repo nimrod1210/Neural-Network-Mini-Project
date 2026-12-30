@@ -1,0 +1,194 @@
+code added including alternative main ran for this test 
+if __name__ == "__main__":
+    os.makedirs(FIG_PART2_DIR, exist_ok=True)
+    DATASETS = ["PeaksData.mat", "GMMData.mat", "SwissRollData.mat"]
+
+    SHARED_CFG = dict(
+        arch="resnet",
+        activation="tanh",
+        hidden_dim=32,
+        num_hidden_layers=3,
+        batch_size=64,
+        num_epochs=100,
+        seed=42,
+    )
+
+    FINALISTS = [
+        ("RMSProp (lr=0.001, r=0.9, d=0.98)", dict(optimizer="rmsprop", lr=0.001, rho=0.9, lr_decay=0.98)),
+        ("RMSProp (lr=0.003, r=0.9, d=0.97)", dict(optimizer="rmsprop", lr=0.003, rho=0.9, lr_decay=0.97)),
+        ("SGD+Mom (lr=0.01, g=0.9, d=0.98)",  dict(optimizer="sgd",     lr=0.01,  gamma=0.9, lr_decay=0.98)),
+    ]
+
+    for dataset_name in DATASETS:
+        stem = os.path.splitext(dataset_name)[0].lower()
+        print(f"\n================ {dataset_name} ================")
+        runs = {}
+        for label, opt_cfg in FINALISTS:
+            _, _, history = train_single_network(dataset_name, **SHARED_CFG, **opt_cfg)
+            runs[label] = history
+
+            t_loss = history["train_loss"][-1]
+            v_loss = history["val_loss"][-1] if history.get("val_loss") else float("nan")
+            t_acc = history["train_acc"][-1] if history.get("train_acc") else float("nan")
+            v_acc = history["val_acc"][-1] if history.get("val_acc") else float("nan")
+            best_v_acc = max(history["val_acc"]) if history.get("val_acc") else float("nan")
+            best_v_loss = min(history["val_loss"]) if history.get("val_loss") else float("nan")
+
+            print(
+                f"  {label:<34} | loss T/V={t_loss:.4f}/{v_loss:.4f} (gap {v_loss - t_loss:+.4f}, bestV {best_v_loss:.4f}) "
+                f"| acc T/V={t_acc:.2f}%/{v_acc:.2f}% (gap {t_acc - v_acc:+.2f}%, bestV {best_v_acc:.2f}%)"
+            )
+
+        plot_train_val_comparison_grid(
+            dataset_name,
+            runs,
+            f"{stem}_train_val_finalists.png",
+        )
+    #**********************************************************************************
+#*********************************helpers for plot*********************************
+#**********************************************************************************
+
+def _warn_missing_splits(run_label: str, dataset_name: str, history: Dict[str, List[float]]) -> None:
+    missing = [k for k in ("train_loss", "val_loss", "train_acc", "val_acc") if not history.get(k)]
+    if missing:
+        print(f"[WARN] '{run_label}' on {dataset_name} is missing {', '.join(missing)} " f"— check that the optimizer populates all 4 history keys.")
+        
+def plot_train_val_curves(
+    dataset_name: str,
+    run_label: str,
+    history: Dict[str, List[float]],
+    out_filename: str,
+    out_dir: str = FIG_PART2_DIR,
+) -> None:
+    """
+    Plot Part I §2.3-style Train vs. Validation learning curves for a single run:
+      - Left panel:  train_loss (solid) & val_loss (dashed) per epoch
+      - Right panel: train_acc  (solid) & val_acc  (dashed) per epoch
+    """
+    os.makedirs(out_dir, exist_ok=True)
+    _warn_missing_splits(run_label, dataset_name, history)    
+    title_name = os.path.splitext(dataset_name)[0]
+    fig, (ax_loss, ax_acc) = plt.subplots(1, 2, figsize=(12, 4))
+    for key, ls, lbl in [("train_loss", "--", "Train Loss"), ("val_loss", "-", "Val Loss")]:
+        vals = history.get(key, [])
+        if vals:
+            ax_loss.plot(np.arange(1, len(vals) + 1), vals, linewidth=2, linestyle=ls, label=lbl)
+    ax_loss.set_title(f"{title_name} — Loss ({run_label})")
+    ax_loss.set_xlabel("Epoch")
+    ax_loss.set_ylabel("Cross-Entropy Loss")
+    ax_loss.grid(True, alpha=0.3)
+    ax_loss.legend(fontsize=10)
+    for key, ls, lbl in [("train_acc", "--", "Train Acc"), ("val_acc", "-", "Val Acc")]:
+        vals = history.get(key, [])
+        if vals:
+            ax_acc.plot(np.arange(1, len(vals) + 1), vals, linewidth=2, linestyle=ls, label=lbl)
+    ax_acc.set_title(f"{title_name} — Accuracy ({run_label})")
+    ax_acc.set_xlabel("Epoch")
+    ax_acc.set_ylabel("Accuracy (%)")
+    ax_acc.grid(True, alpha=0.3)
+    ax_acc.legend(fontsize=10)
+    fig.tight_layout()
+    save_path = os.path.join(out_dir, out_filename)
+    fig.savefig(save_path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Saved plot -> {save_path}")
+        
+        
+def plot_train_val_comparison_grid(
+    dataset_name: str,
+    runs: Dict[str, Dict[str, List[float]]],
+    out_filename: str,
+    out_dir: str = FIG_PART2_DIR,
+) -> None:
+    """
+    Compare multiple configs side-by-side without clutter:
+      - 1 row per config, shared y-axes across rows
+      - Solid = Train, Dashed = Validation
+    """
+    os.makedirs(out_dir, exist_ok=True)
+    n_rows = len(runs)
+    title_name = os.path.splitext(dataset_name)[0]
+    fig, axes = plt.subplots(n_rows, 2, figsize=(12, 3.6 * n_rows), sharex=True, sharey="col", squeeze=False)
+
+    for row_idx, (label, history) in enumerate(runs.items()):
+        _warn_missing_splits(label, dataset_name, history)
+        ax_loss, ax_acc = axes[row_idx]
+        for key, ls, lbl in [("train_loss", "-", "Train Loss"), ("val_loss", "--", "Val Loss")]:
+            vals = history.get(key, [])
+            if vals:
+                ax_loss.plot(np.arange(1, len(vals) + 1), vals, linewidth=2, linestyle=ls, label=lbl)
+        ax_loss.set_title(f"{label} — Loss")
+        ax_loss.set_ylabel("Cross-Entropy Loss")
+        ax_loss.grid(True, alpha=0.3)
+        ax_loss.legend(fontsize=8)
+        for key, ls, lbl in [("train_acc", "--", "Train Acc"), ("val_acc", "-", "Val Acc")]:
+            vals = history.get(key, [])
+            if vals:
+                ax_acc.plot(np.arange(1, len(vals) + 1), vals, linewidth=2, linestyle=ls, label=lbl)
+        ax_acc.set_title(f"{label} — Accuracy")
+        ax_acc.set_ylabel("Accuracy (%)")
+        ax_acc.grid(True, alpha=0.3)
+        ax_acc.legend(fontsize=8)
+        if row_idx == n_rows - 1:
+            ax_loss.set_xlabel("Epoch")
+            ax_acc.set_xlabel("Epoch")
+    fig.suptitle(f"{title_name} — Train vs. Validation (Optimizer Finalists)", fontsize=13)
+    fig.tight_layout(rect=(0, 0, 1, 0.97))
+    save_path = os.path.join(out_dir, out_filename)
+    fig.savefig(save_path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Saved plot -> {save_path}")
+    
+30.12.2026 Experiments (Train vs. Validation — Optimizer Finalists)
+====================================================================
+Shared:  arch=resnet, activation=tanh, hidden_dim=32, num_hidden_layers=3,
+         batch_size=64, num_epochs=100, seed=42, subsample_size=None
+Gaps:    Loss Gap = Val Loss - Train Loss | Acc Gap = Train Acc - Val Acc
+         (computed from unrounded values before display rounding)
+Check:   Train Loss, Final Val Acc, and Best Val Acc match Round 2/3 (c) exactly.
+
++-------------------+-----------------------------------+------------+----------+----------+---------------+-----------+---------+---------+--------------+
+| Dataset           | Configuration                     | Train Loss | Val Loss | Loss Gap | Best Val Loss | Train Acc | Val Acc | Acc Gap | Best Val Acc |
++-------------------+-----------------------------------+------------+----------+----------+---------------+-----------+---------+---------+--------------+
+| PeaksData.mat     | RMSProp (lr=0.001, r=0.9, d=0.98) |     0.2236 |   0.2378 |  +0.0141 |        0.2365 |    93.66% |  93.49% |  +0.18% |       93.68% |
+| PeaksData.mat     | RMSProp (lr=0.003, r=0.9, d=0.97) |     0.2113 |   0.2301 |  +0.0188 |        0.2297 |    93.74% |  93.31% |  +0.43% |       93.66% |
+| PeaksData.mat     | SGD+Mom (lr=0.01, g=0.9, d=0.98)  |     0.2138 |   0.2288 |  +0.0150 |        0.2269 |    93.74% |  93.62% |  +0.12% |       93.73% |
++-------------------+-----------------------------------+------------+----------+----------+---------------+-----------+---------+---------+--------------+
+| GMMData.mat       | RMSProp (lr=0.001, r=0.9, d=0.98) |     0.1327 |   0.1413 |  +0.0085 |        0.1407 |    97.28% |  97.31% |  -0.04% |       97.42% |
+| GMMData.mat       | RMSProp (lr=0.003, r=0.9, d=0.97) |     0.1223 |   0.1389 |  +0.0166 |        0.1372 |    97.46% |  97.26% |  +0.19% |       97.39% |
+| GMMData.mat       | SGD+Mom (lr=0.01, g=0.9, d=0.98)  |     0.1293 |   0.1426 |  +0.0132 |        0.1418 |    97.33% |  97.25% |  +0.08% |       97.42% |
++-------------------+-----------------------------------+------------+----------+----------+---------------+-----------+---------+---------+--------------+
+| SwissRollData.mat | RMSProp (lr=0.001, r=0.9, d=0.98) |     0.1213 |   0.1336 |  +0.0123 |        0.1335 |    97.32% |  97.34% |  -0.02% |       97.34% |
+| SwissRollData.mat | RMSProp (lr=0.003, r=0.9, d=0.97) |     0.1242 |   0.1340 |  +0.0098 |        0.1336 |    97.42% |  97.24% |  +0.18% |       97.34% |
+| SwissRollData.mat | SGD+Mom (lr=0.01, g=0.9, d=0.98)  |     0.1235 |   0.1320 |  +0.0085 |        0.1281 |    97.16% |  97.10% |  +0.06% |       97.34% |
++-------------------+-----------------------------------+------------+----------+----------+---------------+-----------+---------+---------+--------------+
+
+Cross-Dataset Averages (3 datasets)
++-----------------------------------+------------+----------+----------+---------------+-----------+---------+---------+--------------+
+| Configuration                     | Train Loss | Val Loss | Loss Gap | Best Val Loss | Train Acc | Val Acc | Acc Gap | Best Val Acc |
++-----------------------------------+------------+----------+----------+---------------+-----------+---------+---------+--------------+
+| RMSProp (lr=0.001, r=0.9, d=0.98) |     0.1592 |   0.1709 |  +0.0116 |        0.1702 |    96.09% |  96.05% |  +0.04% |       96.15% |
+| RMSProp (lr=0.003, r=0.9, d=0.97) |     0.1526 |   0.1677 |  +0.0151 |        0.1668 |    96.21% |  95.94% |  +0.27% |       96.13% |
+| SGD+Mom (lr=0.01, g=0.9, d=0.98)  |     0.1555 |   0.1678 |  +0.0122 |        0.1656 |    96.08% |  95.99% |  +0.09% |       96.16% |
++-----------------------------------+------------+----------+----------+---------------+-----------+---------+---------+--------------+
+
+Notes:
+- RMSProp (lr=0.003, r=0.9, d=0.97) achieves the lowest avg Train Loss (0.1526) and highest
+  avg Train Acc (96.21%), yet posts the widest generalization gap on every dataset (avg
+  +0.0151 loss / +0.27% acc; worst +0.0188 / +0.43% on PeaksData.mat) and the lowest avg
+  Val Acc (95.94%) and Best Val Acc (96.13%). This confirms mild overfitting rather than a
+  strictly better solution.
+- SGD+Mom (lr=0.01, g=0.9, d=0.98) achieves the lowest avg Best Val Loss (0.1656) and
+  highest avg Best Val Acc (96.16%), sweeping PeaksData.mat across Val Loss (0.2288), Best
+  Val Loss (0.2269), Val Acc (93.62%), Best Val Acc (93.73%), and Acc Gap (+0.12%), and
+  leading SwissRollData.mat on Val Loss (0.1320) and Best Val Loss (0.1281). However, it
+  bounces slightly more from its peak by epoch 100 (SwissRoll: +0.0039 val loss / -0.24%
+  val acc; Peaks: +0.0019 val loss / -0.11% val acc).
+- RMSProp (lr=0.001, r=0.9, d=0.98) shows the tightest generalization overall (avg +0.0116
+  loss / +0.04% acc, with slightly higher Val than Train Acc on GMM -0.04% and SwissRoll
+  -0.02%), the highest avg final Val Acc (96.05%), and the smallest end-of-training drift
+  (SwissRoll: +0.0001 val loss / 0.00% val acc; GMM: +0.0006 val loss / -0.11% val acc).
+  Its main drawback is slightly higher Val Loss on PeaksData.mat (0.2378 vs. 0.2288).
+- Overall, none of the three shows severe overfitting (all loss gaps <= 0.0188, all acc
+  gaps <= 0.43%), and all three confirm `sgd.py` and `rmsprop.py` populate all four
+  history keys cleanly.

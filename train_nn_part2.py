@@ -181,6 +181,101 @@ def plot_part2_comparison(
     plt.close(fig)
     print(f"Saved plot -> {save_path}")
 
+#**********************************************************************************
+#*********************************helper for plot*********************************
+#**********************************************************************************
+
+def _warn_missing_splits(run_label: str, dataset_name: str, history: Dict[str, List[float]]) -> None:
+    missing = [k for k in ("train_loss", "val_loss", "train_acc", "val_acc") if not history.get(k)]
+    if missing:
+        print(f"[WARN] '{run_label}' on {dataset_name} is missing {', '.join(missing)} " f"— check that the optimizer populates all 4 history keys.")
+        
+def plot_train_val_curves(
+    dataset_name: str,
+    run_label: str,
+    history: Dict[str, List[float]],
+    out_filename: str,
+    out_dir: str = FIG_PART2_DIR,
+) -> None:
+    """
+    Plot Part I §2.3-style Train vs. Validation learning curves for a single run:
+      - Left panel:  train_loss (solid) & val_loss (dashed) per epoch
+      - Right panel: train_acc  (solid) & val_acc  (dashed) per epoch
+    """
+    os.makedirs(out_dir, exist_ok=True)
+    _warn_missing_splits(run_label, dataset_name, history)    
+    title_name = os.path.splitext(dataset_name)[0]
+    fig, (ax_loss, ax_acc) = plt.subplots(1, 2, figsize=(12, 4))
+    for key, ls, lbl in [("train_loss", "--", "Train Loss"), ("val_loss", "-", "Val Loss")]:
+        vals = history.get(key, [])
+        if vals:
+            ax_loss.plot(np.arange(1, len(vals) + 1), vals, linewidth=2, linestyle=ls, label=lbl)
+    ax_loss.set_title(f"{title_name} — Loss ({run_label})")
+    ax_loss.set_xlabel("Epoch")
+    ax_loss.set_ylabel("Cross-Entropy Loss")
+    ax_loss.grid(True, alpha=0.3)
+    ax_loss.legend(fontsize=10)
+    for key, ls, lbl in [("train_acc", "--", "Train Acc"), ("val_acc", "-", "Val Acc")]:
+        vals = history.get(key, [])
+        if vals:
+            ax_acc.plot(np.arange(1, len(vals) + 1), vals, linewidth=2, linestyle=ls, label=lbl)
+    ax_acc.set_title(f"{title_name} — Accuracy ({run_label})")
+    ax_acc.set_xlabel("Epoch")
+    ax_acc.set_ylabel("Accuracy (%)")
+    ax_acc.grid(True, alpha=0.3)
+    ax_acc.legend(fontsize=10)
+    fig.tight_layout()
+    save_path = os.path.join(out_dir, out_filename)
+    fig.savefig(save_path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Saved plot -> {save_path}")
+        
+        
+def plot_train_val_comparison_grid(
+    dataset_name: str,
+    runs: Dict[str, Dict[str, List[float]]],
+    out_filename: str,
+    out_dir: str = FIG_PART2_DIR,
+) -> None:
+    """
+    Compare multiple configs side-by-side without clutter:
+      - 1 row per config, shared y-axes across rows
+      - Solid = Train, Dashed = Validation
+    """
+    os.makedirs(out_dir, exist_ok=True)
+    n_rows = len(runs)
+    title_name = os.path.splitext(dataset_name)[0]
+    fig, axes = plt.subplots(n_rows, 2, figsize=(12, 3.6 * n_rows), sharex=True, sharey="col", squeeze=False)
+
+    for row_idx, (label, history) in enumerate(runs.items()):
+        _warn_missing_splits(label, dataset_name, history)
+        ax_loss, ax_acc = axes[row_idx]
+        for key, ls, lbl in [("train_loss", "-", "Train Loss"), ("val_loss", "--", "Val Loss")]:
+            vals = history.get(key, [])
+            if vals:
+                ax_loss.plot(np.arange(1, len(vals) + 1), vals, linewidth=2, linestyle=ls, label=lbl)
+        ax_loss.set_title(f"{label} — Loss")
+        ax_loss.set_ylabel("Cross-Entropy Loss")
+        ax_loss.grid(True, alpha=0.3)
+        ax_loss.legend(fontsize=8)
+        for key, ls, lbl in [("train_acc", "--", "Train Acc"), ("val_acc", "-", "Val Acc")]:
+            vals = history.get(key, [])
+            if vals:
+                ax_acc.plot(np.arange(1, len(vals) + 1), vals, linewidth=2, linestyle=ls, label=lbl)
+        ax_acc.set_title(f"{label} — Accuracy")
+        ax_acc.set_ylabel("Accuracy (%)")
+        ax_acc.grid(True, alpha=0.3)
+        ax_acc.legend(fontsize=8)
+        if row_idx == n_rows - 1:
+            ax_loss.set_xlabel("Epoch")
+            ax_acc.set_xlabel("Epoch")
+    fig.suptitle(f"{title_name} — Train vs. Validation (Optimizer Finalists)", fontsize=13)
+    fig.tight_layout(rect=(0, 0, 1, 0.97))
+    save_path = os.path.join(out_dir, out_filename)
+    fig.savefig(save_path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Saved plot -> {save_path}")
+    
 def run_experiment(
     dataset_name: str,
     title_tag: str,
@@ -266,3 +361,4 @@ if __name__ == "__main__":
             {**BASE_CFG, "arch": "resnet", "activation": "tanh", "hidden_dim": 32, "num_hidden_layers": 3},
             f"{stem}_optimizer_comparison_final.png",
         )
+
