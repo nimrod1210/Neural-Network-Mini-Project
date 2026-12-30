@@ -250,7 +250,7 @@ def plot_train_val_comparison_grid(
     for row_idx, (label, history) in enumerate(runs.items()):
         _warn_missing_splits(label, dataset_name, history)
         ax_loss, ax_acc = axes[row_idx]
-        for key, ls, lbl in [("train_loss", "-", "Train Loss"), ("val_loss", "--", "Val Loss")]:
+        for key, ls, lbl in [("train_loss", "--", "Train Loss"), ("val_loss", "-", "Val Loss")]:
             vals = history.get(key, [])
             if vals:
                 ax_loss.plot(np.arange(1, len(vals) + 1), vals, linewidth=2, linestyle=ls, label=lbl)
