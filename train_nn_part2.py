@@ -236,6 +236,7 @@ def plot_train_val_comparison_grid(
     runs: Dict[str, Dict[str, List[float]]],
     out_filename: str,
     out_dir: str = FIG_PART2_DIR,
+    subtitle: str = "Train vs. Validation",  
 ) -> None:
     """
     Compare multiple configs side-by-side without clutter:
@@ -269,7 +270,7 @@ def plot_train_val_comparison_grid(
         if row_idx == n_rows - 1:
             ax_loss.set_xlabel("Epoch")
             ax_acc.set_xlabel("Epoch")
-    fig.suptitle(f"{title_name} — Train vs. Validation (Optimizer Finalists)", fontsize=13)
+    fig.suptitle(f"{title_name} — {subtitle}", fontsize=13)
     fig.tight_layout(rect=(0, 0, 1, 0.97))
     save_path = os.path.join(out_dir, out_filename)
     fig.savefig(save_path, dpi=150, bbox_inches="tight")
@@ -282,7 +283,7 @@ def run_experiment(
     configs: List[Tuple[str, dict]],
     shared_kwargs: dict,
     out_filename: str,
-) -> None:
+) -> Dict[str, Dict[str, List[float]]]:
     """Train a list of `(label, overrides)` configs, print final metrics, and save one 2-panel plot."""
     print(f"\n--- {title_tag} ---")
     runs: Dict[str, Dict[str, List[float]]] = {}
@@ -300,6 +301,7 @@ def run_experiment(
         )
 
     plot_part2_comparison(dataset_name, runs, out_filename=out_filename)
+    return runs
 
 if __name__ == "__main__":
     os.makedirs(FIG_PART2_DIR, exist_ok=True)
@@ -310,7 +312,14 @@ if __name__ == "__main__":
 
     # Best shared RMSProp configuration from prior rounds for (a) and (b)
     BEST_RMSPROP = dict(optimizer="rmsprop", lr=0.001, rho=0.9, lr_decay=0.98)
+     # Optimizer finalists plotted in the Train vs. Validation diagnostic grid
+    FINALIST_LABELS = [
+        "RMSProp (lr=0.001, r=0.9, d=0.98)",
+        "RMSProp (lr=0.003, r=0.9, d=0.97)",
+        "SGD+Mom (lr=0.01, g=0.9, d=0.98)",
+    ]
 
+    BATCH_SIZES = [16, 64, 256]
     for dataset_name in DATASETS:
         stem = os.path.splitext(dataset_name)[0].lower()  # "PeaksData.mat" -> "peaksdata"
         print(f"\n================ {dataset_name} ================")
@@ -328,7 +337,7 @@ if __name__ == "__main__":
             "(a) Architecture (MLP vs. ResNet, depth & width)",
             arch_configs,
             {**BASE_CFG, "activation": "tanh", **BEST_RMSPROP},
-            f"{stem}_arch_comparison_final.png",  # drop _final if you want to overwrite R1 plots
+            f"{stem}_arch_comparison.png", 
         )
 
         # (b) Activation: tanh vs. relu (same depth, width, and optimizer)
@@ -343,7 +352,7 @@ if __name__ == "__main__":
             "(b) Activation (tanh vs. relu)",
             act_configs,
             {**BASE_CFG, "hidden_dim": 32, "num_hidden_layers": 3, **BEST_RMSPROP},
-            f"{stem}_activation_comparison_final.png",
+            f"{stem}_activation_comparison.png",
         )
 
         # (c) Optimizer comparison: best verified hyperparameters per optimizer family
@@ -354,11 +363,42 @@ if __name__ == "__main__":
             ("RMSProp (lr=0.001, r=0.9, d=0.98)", dict(optimizer="rmsprop", lr=0.001, rho=0.9,    lr_decay=0.98)),
             ("RMSProp (lr=0.003, r=0.9, d=0.97)", dict(optimizer="rmsprop", lr=0.003, rho=0.9,    lr_decay=0.97)),
         ]
-        run_experiment(
+        opt_runs = run_experiment(
             dataset_name,
             "(c) Optimizer (best per family)",
             opt_configs,
             {**BASE_CFG, "arch": "resnet", "activation": "tanh", "hidden_dim": 32, "num_hidden_layers": 3},
-            f"{stem}_optimizer_comparison_final.png",
+            f"{stem}_optimizer_comparison.png",
+        )
+        # Reuse (c) histories for the Part I §2.3-style Train vs. Val finalists grid (no retraining)
+        finalist_runs = {lbl: opt_runs[lbl] for lbl in FINALIST_LABELS}
+        plot_train_val_comparison_grid(
+            dataset_name,
+            finalist_runs,
+            f"{stem}_train_val_finalists.png",
+            subtitle="Train vs. Validation (Optimizer Finalists)",
+        )
+
+        # (d) Batch-size sweep matching Part 1 (train_softmax_all.py): 16, 64, 256
+        batch_configs = [(f"batch_size={bs}", dict(batch_size=bs)) for bs in BATCH_SIZES]
+        batch_runs = run_experiment(
+            dataset_name,
+            "(d) Batch Size Sweep (Part 1 sizes: 16, 64, 256)",
+            batch_configs,
+            {
+                **BASE_CFG,
+                "arch": "resnet",
+                "activation": "tanh",
+                "hidden_dim": 32,
+                "num_hidden_layers": 3,
+                **BEST_RMSPROP,
+            },
+            f"{stem}_batch_size_comparison.png",
+        )
+        plot_train_val_comparison_grid(
+            dataset_name,
+            batch_runs,
+            f"{stem}_batch_size_train_val.png",
+            subtitle="Train vs. Validation (Batch Size Sweep, RMSProp lr=0.001)",
         )
 

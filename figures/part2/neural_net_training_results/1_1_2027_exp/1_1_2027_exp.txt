@@ -1,0 +1,322 @@
+def plot_train_val_curves(
+    dataset_name: str,
+    run_label: str,
+    history: Dict[str, List[float]],
+    out_filename: str,
+    out_dir: str = FIG_PART2_DIR,
+) -> None:
+    """
+    Plot Part I §2.3-style Train vs. Validation learning curves for a single run:
+      - Left panel:  train_loss (solid) & val_loss (dashed) per epoch
+      - Right panel: train_acc  (solid) & val_acc  (dashed) per epoch
+    """
+    os.makedirs(out_dir, exist_ok=True)
+    _warn_missing_splits(run_label, dataset_name, history)    
+    title_name = os.path.splitext(dataset_name)[0]
+    fig, (ax_loss, ax_acc) = plt.subplots(1, 2, figsize=(12, 4))
+    for key, ls, lbl in [("train_loss", "--", "Train Loss"), ("val_loss", "-", "Val Loss")]:
+        vals = history.get(key, [])
+        if vals:
+            ax_loss.plot(np.arange(1, len(vals) + 1), vals, linewidth=2, linestyle=ls, label=lbl)
+    ax_loss.set_title(f"{title_name} — Loss ({run_label})")
+    ax_loss.set_xlabel("Epoch")
+    ax_loss.set_ylabel("Cross-Entropy Loss")
+    ax_loss.grid(True, alpha=0.3)
+    ax_loss.legend(fontsize=10)
+    for key, ls, lbl in [("train_acc", "--", "Train Acc"), ("val_acc", "-", "Val Acc")]:
+        vals = history.get(key, [])
+        if vals:
+            ax_acc.plot(np.arange(1, len(vals) + 1), vals, linewidth=2, linestyle=ls, label=lbl)
+    ax_acc.set_title(f"{title_name} — Accuracy ({run_label})")
+    ax_acc.set_xlabel("Epoch")
+    ax_acc.set_ylabel("Accuracy (%)")
+    ax_acc.grid(True, alpha=0.3)
+    ax_acc.legend(fontsize=10)
+    fig.tight_layout()
+    save_path = os.path.join(out_dir, out_filename)
+    fig.savefig(save_path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Saved plot -> {save_path}")
+        
+        
+def plot_train_val_comparison_grid(
+    dataset_name: str,
+    runs: Dict[str, Dict[str, List[float]]],
+    out_filename: str,
+    out_dir: str = FIG_PART2_DIR,
+    subtitle: str = "Train vs. Validation",  
+) -> None:
+    """
+    Compare multiple configs side-by-side without clutter:
+      - 1 row per config, shared y-axes across rows
+      - Solid = Train, Dashed = Validation
+    """
+    os.makedirs(out_dir, exist_ok=True)
+    n_rows = len(runs)
+    title_name = os.path.splitext(dataset_name)[0]
+    fig, axes = plt.subplots(n_rows, 2, figsize=(12, 3.6 * n_rows), sharex=True, sharey="col", squeeze=False)
+
+    for row_idx, (label, history) in enumerate(runs.items()):
+        _warn_missing_splits(label, dataset_name, history)
+        ax_loss, ax_acc = axes[row_idx]
+        for key, ls, lbl in [("train_loss", "--", "Train Loss"), ("val_loss", "-", "Val Loss")]:
+            vals = history.get(key, [])
+            if vals:
+                ax_loss.plot(np.arange(1, len(vals) + 1), vals, linewidth=2, linestyle=ls, label=lbl)
+        ax_loss.set_title(f"{label} — Loss")
+        ax_loss.set_ylabel("Cross-Entropy Loss")
+        ax_loss.grid(True, alpha=0.3)
+        ax_loss.legend(fontsize=8)
+        for key, ls, lbl in [("train_acc", "--", "Train Acc"), ("val_acc", "-", "Val Acc")]:
+            vals = history.get(key, [])
+            if vals:
+                ax_acc.plot(np.arange(1, len(vals) + 1), vals, linewidth=2, linestyle=ls, label=lbl)
+        ax_acc.set_title(f"{label} — Accuracy")
+        ax_acc.set_ylabel("Accuracy (%)")
+        ax_acc.grid(True, alpha=0.3)
+        ax_acc.legend(fontsize=8)
+        if row_idx == n_rows - 1:
+            ax_loss.set_xlabel("Epoch")
+            ax_acc.set_xlabel("Epoch")
+    fig.suptitle(f"{title_name} — {subtitle}", fontsize=13)
+    fig.tight_layout(rect=(0, 0, 1, 0.97))
+    save_path = os.path.join(out_dir, out_filename)
+    fig.savefig(save_path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Saved plot -> {save_path}")
+    
+def run_experiment(
+    dataset_name: str,
+    title_tag: str,
+    configs: List[Tuple[str, dict]],
+    shared_kwargs: dict,
+    out_filename: str,
+) -> Dict[str, Dict[str, List[float]]]:
+    """Train a list of `(label, overrides)` configs, print final metrics, and save one 2-panel plot."""
+    print(f"\n--- {title_tag} ---")
+    runs: Dict[str, Dict[str, List[float]]] = {}
+
+    for label, overrides in configs:
+        # Merge dicts so any key in `overrides` replaces its default in `shared_kwargs`
+        cfg = {**shared_kwargs, **overrides}
+        _, _, history = train_single_network(dataset_name, **cfg)
+        runs[label] = history
+
+        print(
+            f"  {label:30s} | final loss={history['train_loss'][-1]:.4f} "
+            f"| final val_acc={history['val_acc'][-1]:.2f}% "
+            f"| best val_acc={max(history['val_acc']):.2f}%"
+        )
+
+    plot_part2_comparison(dataset_name, runs, out_filename=out_filename)
+    return runs
+
+if __name__ == "__main__":
+    os.makedirs(FIG_PART2_DIR, exist_ok=True)
+    DATASETS = ["PeaksData.mat", "GMMData.mat", "SwissRollData.mat"]
+
+    # Held constant across every run unless explicitly overridden
+    BASE_CFG = dict(batch_size=64, num_epochs=100, seed=42)
+
+    # Best shared RMSProp configuration from prior rounds for (a) and (b)
+    BEST_RMSPROP = dict(optimizer="rmsprop", lr=0.001, rho=0.9, lr_decay=0.98)
+     # Optimizer finalists plotted in the Train vs. Validation diagnostic grid
+    FINALIST_LABELS = [
+        "RMSProp (lr=0.001, r=0.9, d=0.98)",
+        "RMSProp (lr=0.003, r=0.9, d=0.97)",
+        "SGD+Mom (lr=0.01, g=0.9, d=0.98)",
+    ]
+
+    BATCH_SIZES = [16, 64, 256]
+    for dataset_name in DATASETS:
+        stem = os.path.splitext(dataset_name)[0].lower()  # "PeaksData.mat" -> "peaksdata"
+        print(f"\n================ {dataset_name} ================")
+
+        # (a) Architecture: MLP vs. ResNet across depth (L) and width (H)
+        arch_configs = [
+            ("MLP (L=3, H=32)",    dict(arch="mlp",    num_hidden_layers=3, hidden_dim=32)),
+            ("MLP (L=6, H=32)",    dict(arch="mlp",    num_hidden_layers=6, hidden_dim=32)),
+            ("ResNet (L=3, H=32)", dict(arch="resnet", num_hidden_layers=3, hidden_dim=32)),
+            ("ResNet (L=6, H=32)", dict(arch="resnet", num_hidden_layers=6, hidden_dim=32)),
+            ("ResNet (L=3, H=64)", dict(arch="resnet", num_hidden_layers=3, hidden_dim=64)),
+        ]
+        run_experiment(
+            dataset_name,
+            "(a) Architecture (MLP vs. ResNet, depth & width)",
+            arch_configs,
+            {**BASE_CFG, "activation": "tanh", **BEST_RMSPROP},
+            f"{stem}_arch_comparison.png", 
+        )
+
+        # (b) Activation: tanh vs. relu (same depth, width, and optimizer)
+        act_configs = [
+            ("MLP (tanh)",    dict(arch="mlp",    activation="tanh")),
+            ("MLP (relu)",    dict(arch="mlp",    activation="relu")),
+            ("ResNet (tanh)", dict(arch="resnet", activation="tanh")),
+            ("ResNet (relu)", dict(arch="resnet", activation="relu")),
+        ]
+        run_experiment(
+            dataset_name,
+            "(b) Activation (tanh vs. relu)",
+            act_configs,
+            {**BASE_CFG, "hidden_dim": 32, "num_hidden_layers": 3, **BEST_RMSPROP},
+            f"{stem}_activation_comparison.png",
+        )
+
+        # (c) Optimizer comparison: best verified hyperparameters per optimizer family
+        opt_configs = [
+            ("Vanilla SGD (lr=0.05, d=1.0)",      dict(optimizer="sgd",     lr=0.05,  gamma=0.0,  lr_decay=1.0)),
+            ("SGD+Mom (lr=0.01, g=0.9, d=0.98)",  dict(optimizer="sgd",     lr=0.01,  gamma=0.9,  lr_decay=0.98)),
+            ("SGD+Nest (lr=0.005, g=0.95, d=0.98)", dict(optimizer="sgd",   lr=0.005, gamma=0.95, lr_decay=0.98, nesterov=True)),
+            ("RMSProp (lr=0.001, r=0.9, d=0.98)", dict(optimizer="rmsprop", lr=0.001, rho=0.9,    lr_decay=0.98)),
+            ("RMSProp (lr=0.003, r=0.9, d=0.97)", dict(optimizer="rmsprop", lr=0.003, rho=0.9,    lr_decay=0.97)),
+        ]
+        opt_runs = run_experiment(
+            dataset_name,
+            "(c) Optimizer (best per family)",
+            opt_configs,
+            {**BASE_CFG, "arch": "resnet", "activation": "tanh", "hidden_dim": 32, "num_hidden_layers": 3},
+            f"{stem}_optimizer_comparison.png",
+        )
+        # Reuse (c) histories for the Part I §2.3-style Train vs. Val finalists grid (no retraining)
+        finalist_runs = {lbl: opt_runs[lbl] for lbl in FINALIST_LABELS}
+        plot_train_val_comparison_grid(
+            dataset_name,
+            finalist_runs,
+            f"{stem}_train_val_finalists.png",
+            subtitle="Train vs. Validation (Optimizer Finalists)",
+        )
+
+        # (d) Batch-size sweep matching Part 1 (train_softmax_all.py): 16, 64, 256
+        batch_configs = [(f"batch_size={bs}", dict(batch_size=bs)) for bs in BATCH_SIZES]
+        batch_runs = run_experiment(
+            dataset_name,
+            "(d) Batch Size Sweep (Part 1 sizes: 16, 64, 256)",
+            batch_configs,
+            {
+                **BASE_CFG,
+                "arch": "resnet",
+                "activation": "tanh",
+                "hidden_dim": 32,
+                "num_hidden_layers": 3,
+                **BEST_RMSPROP,
+            },
+            f"{stem}_batch_size_comparison.png",
+        )
+        plot_train_val_comparison_grid(
+            dataset_name,
+            batch_runs,
+            f"{stem}_batch_size_train_val.png",
+            subtitle="Train vs. Validation (Batch Size Sweep, RMSProp lr=0.001)",
+        )
+Experiment: Part 2 — Full Summary (01.01.2027)
+Shared:     num_epochs=100, seed=42 (batch_size=64 unless overridden in (d))
+(a) Arch:   activation=tanh, optimizer=rmsprop, lr=0.001, rho=0.9, lr_decay=0.98
+(b) Act:    hidden_dim=32, num_hidden_layers=3, optimizer=rmsprop, lr=0.001, rho=0.9, lr_decay=0.98
+(c) Opt:    arch=resnet, activation=tanh, hidden_dim=32, num_hidden_layers=3
+(d) Batch:  arch=resnet, activation=tanh, hidden_dim=32, num_hidden_layers=3, rmsprop(lr=0.001, rho=0.9, lr_decay=0.98)
+
++-------------------+-----------+-------------------------------------+------------+---------------+--------------+----------------+
+| Dataset           | Exp       | Configuration                       | Final Loss | Final Val Acc | Best Val Acc | Peak-Final Gap |
++-------------------+-----------+-------------------------------------+------------+---------------+--------------+----------------+
+| PeaksData.mat     | (a) Arch  | MLP (L=3, H=32)                     |     0.2232 |        93.42% |       93.62% |          0.20% |
+| PeaksData.mat     | (a) Arch  | MLP (L=6, H=32)                     |     0.2131 |        93.28% |       93.71% |          0.43% |
+| PeaksData.mat     | (a) Arch  | ResNet (L=3, H=32)                  |     0.2236 |        93.49% |       93.68% |          0.19% |
+| PeaksData.mat     | (a) Arch  | ResNet (L=6, H=32)                  |     0.2096 |        93.26% |       93.66% |          0.40% |
+| PeaksData.mat     | (a) Arch  | ResNet (L=3, H=64)                  |     0.2178 |        93.04% |       93.50% |          0.46% |
++-------------------+-----------+-------------------------------------+------------+---------------+--------------+----------------+
+| PeaksData.mat     | (b) Act   | MLP (tanh)                          |     0.2232 |        93.42% |       93.62% |          0.20% |
+| PeaksData.mat     | (b) Act   | MLP (relu)                          |     0.2282 |        93.39% |       93.58% |          0.19% |
+| PeaksData.mat     | (b) Act   | ResNet (tanh)                       |     0.2236 |        93.49% |       93.68% |          0.19% |
+| PeaksData.mat     | (b) Act   | ResNet (relu)                       |     0.2120 |        93.33% |       93.60% |          0.27% |
++-------------------+-----------+-------------------------------------+------------+---------------+--------------+----------------+
+| PeaksData.mat     | (c) Opt   | Vanilla SGD (lr=0.05, d=1.0)        |     0.2336 |        92.56% |       93.39% |          0.83% |
+| PeaksData.mat     | (c) Opt   | SGD+Mom (lr=0.01, g=0.9, d=0.98)    |     0.2138 |        93.62% |       93.73% |          0.11% |
+| PeaksData.mat     | (c) Opt   | SGD+Nest (lr=0.005, g=0.95, d=0.98) |     0.2135 |        93.58% |       93.58% |          0.00% |
+| PeaksData.mat     | (c) Opt   | RMSProp (lr=0.001, r=0.9, d=0.98)   |     0.2236 |        93.49% |       93.68% |          0.19% |
+| PeaksData.mat     | (c) Opt   | RMSProp (lr=0.003, r=0.9, d=0.97)   |     0.2113 |        93.31% |       93.66% |          0.35% |
++-------------------+-----------+-------------------------------------+------------+---------------+--------------+----------------+
+| PeaksData.mat     | (d) Batch | batch_size=16                       |     0.2181 |        93.34% |       93.42% |          0.08% |
+| PeaksData.mat     | (d) Batch | batch_size=64                       |     0.2236 |        93.49% |       93.68% |          0.19% |
+| PeaksData.mat     | (d) Batch | batch_size=256                      |     0.2344 |        93.41% |       93.63% |          0.22% |
++-------------------+-----------+-------------------------------------+------------+---------------+--------------+----------------+
+| GMMData.mat       | (a) Arch  | MLP (L=3, H=32)                     |     0.1313 |        97.30% |       97.31% |          0.01% |
+| GMMData.mat       | (a) Arch  | MLP (L=6, H=32)                     |     0.1234 |        97.18% |       97.28% |          0.10% |
+| GMMData.mat       | (a) Arch  | ResNet (L=3, H=32)                  |     0.1327 |        97.31% |       97.42% |          0.11% |
+| GMMData.mat       | (a) Arch  | ResNet (L=6, H=32)                  |     0.1152 |        97.07% |       97.38% |          0.31% |
+| GMMData.mat       | (a) Arch  | ResNet (L=3, H=64)                  |     0.1227 |        97.26% |       97.42% |          0.16% |
++-------------------+-----------+-------------------------------------+------------+---------------+--------------+----------------+
+| GMMData.mat       | (b) Act   | MLP (tanh)                          |     0.1313 |        97.30% |       97.31% |          0.01% |
+| GMMData.mat       | (b) Act   | MLP (relu)                          |     0.1386 |        97.22% |       97.31% |          0.09% |
+| GMMData.mat       | (b) Act   | ResNet (tanh)                       |     0.1327 |        97.31% |       97.42% |          0.11% |
+| GMMData.mat       | (b) Act   | ResNet (relu)                       |     0.1334 |        97.26% |       97.34% |          0.08% |
++-------------------+-----------+-------------------------------------+------------+---------------+--------------+----------------+
+| GMMData.mat       | (c) Opt   | Vanilla SGD (lr=0.05, d=1.0)        |     0.1305 |        97.14% |       97.30% |          0.16% |
+| GMMData.mat       | (c) Opt   | SGD+Mom (lr=0.01, g=0.9, d=0.98)    |     0.1293 |        97.25% |       97.42% |          0.17% |
+| GMMData.mat       | (c) Opt   | SGD+Nest (lr=0.005, g=0.95, d=0.98) |     0.1289 |        97.15% |       97.36% |          0.21% |
+| GMMData.mat       | (c) Opt   | RMSProp (lr=0.001, r=0.9, d=0.98)   |     0.1327 |        97.31% |       97.42% |          0.11% |
+| GMMData.mat       | (c) Opt   | RMSProp (lr=0.003, r=0.9, d=0.97)   |     0.1223 |        97.26% |       97.39% |          0.13% |
++-------------------+-----------+-------------------------------------+------------+---------------+--------------+----------------+
+| GMMData.mat       | (d) Batch | batch_size=16                       |     0.1378 |        97.15% |       97.46% |          0.31% |
+| GMMData.mat       | (d) Batch | batch_size=64                       |     0.1327 |        97.31% |       97.42% |          0.11% |
+| GMMData.mat       | (d) Batch | batch_size=256                      |     0.1410 |        97.09% |       97.17% |          0.08% |
++-------------------+-----------+-------------------------------------+------------+---------------+--------------+----------------+
+| SwissRollData.mat | (a) Arch  | MLP (L=3, H=32)                     |     0.1178 |        97.24% |       97.28% |          0.04% |
+| SwissRollData.mat | (a) Arch  | MLP (L=6, H=32)                     |     0.1078 |        97.32% |       97.42% |          0.10% |
+| SwissRollData.mat | (a) Arch  | ResNet (L=3, H=32)                  |     0.1213 |        97.34% |       97.34% |          0.00% |
+| SwissRollData.mat | (a) Arch  | ResNet (L=6, H=32)                  |     0.1072 |        97.24% |       97.36% |          0.12% |
+| SwissRollData.mat | (a) Arch  | ResNet (L=3, H=64)                  |     0.1166 |        97.32% |       97.48% |          0.16% |
++-------------------+-----------+-------------------------------------+------------+---------------+--------------+----------------+
+| SwissRollData.mat | (b) Act   | MLP (tanh)                          |     0.1178 |        97.24% |       97.28% |          0.04% |
+| SwissRollData.mat | (b) Act   | MLP (relu)                          |     0.1127 |        97.30% |       97.42% |          0.12% |
+| SwissRollData.mat | (b) Act   | ResNet (tanh)                       |     0.1213 |        97.34% |       97.34% |          0.00% |
+| SwissRollData.mat | (b) Act   | ResNet (relu)                       |     0.1124 |        97.36% |       97.46% |          0.10% |
++-------------------+-----------+-------------------------------------+------------+---------------+--------------+----------------+
+| SwissRollData.mat | (c) Opt   | Vanilla SGD (lr=0.05, d=1.0)        |     0.1322 |        96.72% |       97.06% |          0.34% |
+| SwissRollData.mat | (c) Opt   | SGD+Mom (lr=0.01, g=0.9, d=0.98)    |     0.1235 |        97.10% |       97.34% |          0.24% |
+| SwissRollData.mat | (c) Opt   | SGD+Nest (lr=0.005, g=0.95, d=0.98) |     0.1288 |        96.94% |       97.16% |          0.22% |
+| SwissRollData.mat | (c) Opt   | RMSProp (lr=0.001, r=0.9, d=0.98)   |     0.1213 |        97.34% |       97.34% |          0.00% |
+| SwissRollData.mat | (c) Opt   | RMSProp (lr=0.003, r=0.9, d=0.97)   |     0.1242 |        97.24% |       97.34% |          0.10% |
++-------------------+-----------+-------------------------------------+------------+---------------+--------------+----------------+
+| SwissRollData.mat | (d) Batch | batch_size=16                       |     0.1187 |        97.14% |       97.24% |          0.10% |
+| SwissRollData.mat | (d) Batch | batch_size=64                       |     0.1213 |        97.34% |       97.34% |          0.00% |
+| SwissRollData.mat | (d) Batch | batch_size=256                      |     0.1658 |        96.36% |       96.50% |          0.14% |
++-------------------+-----------+-------------------------------------+------------+---------------+--------------+----------------+
+
+Cross-Dataset Averages:
++-----------+-------------------------------------+----------------+-------------------+------------------+---------+
+| Exp       | Configuration                       | Avg Final Loss | Avg Final Val Acc | Avg Best Val Acc | Avg Gap |
++-----------+-------------------------------------+----------------+-------------------+------------------+---------+
+| (a) Arch  | MLP (L=3, H=32)                     |         0.1574 |            95.99% |           96.07% |   0.08% |
+| (a) Arch  | MLP (L=6, H=32)                     |         0.1481 |            95.93% |           96.14% |   0.21% |
+| (a) Arch  | ResNet (L=3, H=32)                  |         0.1592 |            96.05% |           96.15% |   0.10% |
+| (a) Arch  | ResNet (L=6, H=32)                  |         0.1440 |            95.86% |           96.13% |   0.28% |
+| (a) Arch  | ResNet (L=3, H=64)                  |         0.1524 |            95.87% |           96.13% |   0.26% |
++-----------+-------------------------------------+----------------+-------------------+------------------+---------+
+| (b) Act   | MLP (tanh)                          |         0.1574 |            95.99% |           96.07% |   0.08% |
+| (b) Act   | MLP (relu)                          |         0.1598 |            95.97% |           96.10% |   0.13% |
+| (b) Act   | ResNet (tanh)                       |         0.1592 |            96.05% |           96.15% |   0.10% |
+| (b) Act   | ResNet (relu)                       |         0.1526 |            95.98% |           96.13% |   0.15% |
++-----------+-------------------------------------+----------------+-------------------+------------------+---------+
+| (c) Opt   | Vanilla SGD (lr=0.05, d=1.0)        |         0.1654 |            95.47% |           95.92% |   0.44% |
+| (c) Opt   | SGD+Mom (lr=0.01, g=0.9, d=0.98)    |         0.1555 |            95.99% |           96.16% |   0.17% |
+| (c) Opt   | SGD+Nest (lr=0.005, g=0.95, d=0.98) |         0.1571 |            95.89% |           96.03% |   0.14% |
+| (c) Opt   | RMSProp (lr=0.001, r=0.9, d=0.98)   |         0.1592 |            96.05% |           96.15% |   0.10% |
+| (c) Opt   | RMSProp (lr=0.003, r=0.9, d=0.97)   |         0.1526 |            95.94% |           96.13% |   0.19% |
++-----------+-------------------------------------+----------------+-------------------+------------------+---------+
+| (d) Batch | batch_size=16                       |         0.1582 |            95.88% |           96.04% |   0.16% |
+| (d) Batch | batch_size=64                       |         0.1592 |            96.05% |           96.15% |   0.10% |
+| (d) Batch | batch_size=256                      |         0.1804 |            95.62% |           95.77% |   0.15% |
++-----------+-------------------------------------+----------------+-------------------+------------------+---------+
+
+time took 45 minutes roughtly
+intersting note on final acc:
+on peaks batch size 64 preformed best:
+val acc:   93.68% 
+on GMMData 16 preformed best at 97.46%
+and on SwissRollData:
+also preformed best at 64 with 97.34%
+howe ever unlike other data based the final acc was the best ones which is pecular
+becaouse a why whouldnt the best batch size will lean more to on of the extremes
+for all of them why only on PeaksData did 16 preformed best and why didnt 256 prfeofrmed best on 
+either of them?
